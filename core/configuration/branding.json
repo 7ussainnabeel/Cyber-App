@@ -1,0 +1,21 @@
+{
+  "platformName": "Unified Cyber & IT Platform",
+  "shortName": "UnifiedPlatform",
+  "tagline": "Self-Hosted Cybersecurity, Infrastructure, Developer & Knowledge Ecosystem",
+  "defaultLocale": "en",
+  "supportedLocales": ["en", "ar"],
+  "rtlLocales": ["ar"],
+  "theme": {
+    "defaultMode": "dark",
+    "primaryColor": "#0F766E",
+    "accentColor": "#0284C7",
+    "dangerColor": "#DC2626",
+    "warningColor": "#D97706",
+    "successColor": "#16A34A"
+  },
+  "assets": {
+    "logoLight": "assets/branding/logo-light.svg",
+    "logoDark": "assets/branding/logo-dark.svg",
+    "favicon": "assets/branding/favicon.ico"
+  }
+}

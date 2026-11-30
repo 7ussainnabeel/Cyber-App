@@ -1,0 +1,15 @@
+localhost {
+  encode gzip
+
+  handle /api/* {
+    reverse_proxy core-backend:3000
+  }
+
+  handle /health {
+    reverse_proxy core-backend:3000
+  }
+
+  handle {
+    reverse_proxy core-backend:3000
+  }
+}

@@ -1,0 +1,40 @@
+# Prompt / local planning notes
+AI Prompt.md
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets/
+
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.pyc
+__pycache__/
+.venv/
+venv/
+target/
+
+# Logs & Runtime Data
+*.log
+logs/
+tmp/
+deployment/backups/*.tar.gz
+deployment/backups/*.sql
+repositories/upstream/
