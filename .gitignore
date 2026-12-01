@@ -37,4 +37,5 @@ node_modules/
 # tmp/
 # deployment/backups/*.tar.gz
 # deployment/backups/*.sql
-# repositories/upstream/
+# Upstream clones (tracked via deployment/manifests/acquired-repos.tsv, not gitlinks)
+repositories/upstream/
