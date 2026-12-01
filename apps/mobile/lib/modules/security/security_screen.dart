@@ -1,4 +1,5 @@
 import 'dart:io';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../../core/database/unified_repository.dart';
 
@@ -22,11 +23,16 @@ class _SecurityScreenState extends State<SecurityScreen> with SingleTickerProvid
   void initState() {
     super.initState();
     _tabs = TabController(length: 2, vsync: this);
+    _tabs.addListener(() {
+      if (mounted) setState(() {});
+    });
     _loadFindings();
   }
 
   @override
   void dispose() {
+    _hostCtrl.dispose();
+    _portCtrl.dispose();
     _tabs.dispose();
     super.dispose();
   }
@@ -97,7 +103,7 @@ class _SecurityScreenState extends State<SecurityScreen> with SingleTickerProvid
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: source,
+                initialValue: source,
                 items: const ['Wazuh', 'Suricata', 'Zeek', 'Nmap', 'Greenbone', 'OWASP ZAP', 'Nuclei', 'Trivy', 'Gitleaks', 'MobSF', 'TheHive']
                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                     .toList(),
@@ -105,7 +111,7 @@ class _SecurityScreenState extends State<SecurityScreen> with SingleTickerProvid
                 decoration: const InputDecoration(labelText: 'Source Engine'),
               ),
               DropdownButtonFormField<String>(
-                value: severity,
+                initialValue: severity,
                 items: const ['critical', 'high', 'medium', 'low', 'info']
                     .map((s) => DropdownMenuItem(value: s, child: Text(s.toUpperCase())))
                     .toList(),

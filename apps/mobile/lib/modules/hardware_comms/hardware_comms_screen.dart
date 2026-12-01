@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../../core/database/unified_repository.dart';
 
@@ -20,6 +21,9 @@ class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
   void initState() {
     super.initState();
     _tabs = TabController(length: 2, vsync: this);
+    _tabs.addListener(() {
+      if (mounted) setState(() {});
+    });
     _load();
   }
 
@@ -98,7 +102,7 @@ class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: module,
+                initialValue: module,
                 items: const ['nfc', 'dolphy', 'bitchat']
                     .map((m) => DropdownMenuItem(value: m, child: Text(m.toUpperCase())))
                     .toList(),

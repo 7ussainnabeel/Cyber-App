@@ -20,21 +20,21 @@ secrets/
 
 # Dependencies & Build Artifacts
 node_modules/
-dist/
-build/
-.dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
-*.pyc
-__pycache__/
-.venv/
-venv/
-target/
+# dist/
+# build/
+# .dart_tool/
+# .flutter-plugins
+# .flutter-plugins-dependencies
+# *.pyc
+# __pycache__/
+# .venv/
+# venv/
+# target/
 
 # Logs & Runtime Data
-*.log
-logs/
-tmp/
-deployment/backups/*.tar.gz
-deployment/backups/*.sql
-repositories/upstream/
+# *.log
+# logs/
+# tmp/
+# deployment/backups/*.tar.gz
+# deployment/backups/*.sql
+# repositories/upstream/

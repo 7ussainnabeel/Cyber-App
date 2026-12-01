@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../../core/database/unified_repository.dart';
 
@@ -56,7 +57,7 @@ class _OperationsScreenState extends State<OperationsScreen> with SingleTickerPr
               TextField(controller: tagCtrl, decoration: const InputDecoration(labelText: 'Asset Tag (e.g. RACK-01)')),
               TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name')),
               DropdownButtonFormField<String>(
-                value: type,
+                initialValue: type,
                 items: const ['server', 'rack', 'network', 'endpoint', 'mobile', 'vm']
                     .map((t) => DropdownMenuItem(value: t, child: Text(t.toUpperCase())))
                     .toList(),
@@ -102,7 +103,7 @@ class _OperationsScreenState extends State<OperationsScreen> with SingleTickerPr
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<String>(
-              value: itemType,
+              initialValue: itemType,
               items: const ['task', 'ticket', 'incident']
                   .map((t) => DropdownMenuItem(value: t, child: Text(t.toUpperCase())))
                   .toList(),
@@ -110,7 +111,7 @@ class _OperationsScreenState extends State<OperationsScreen> with SingleTickerPr
               decoration: const InputDecoration(labelText: 'Type'),
             ),
             DropdownButtonFormField<String>(
-              value: priority,
+              initialValue: priority,
               items: const ['low', 'medium', 'high', 'critical']
                   .map((t) => DropdownMenuItem(value: t, child: Text(t.toUpperCase())))
                   .toList(),

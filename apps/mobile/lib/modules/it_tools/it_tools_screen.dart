@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -15,6 +16,12 @@ class _ItToolsScreenState extends State<ItToolsScreen> {
   final _inputCtrl = TextEditingController();
   String _selectedTool = 'Base64 Encode';
   String _output = '';
+
+  @override
+  void dispose() {
+    _inputCtrl.dispose();
+    super.dispose();
+  }
 
   static const _tools = [
     'Base64 Encode',
@@ -124,7 +131,7 @@ class _ItToolsScreenState extends State<ItToolsScreen> {
         child: ListView(
           children: [
             DropdownButtonFormField<String>(
-              value: _selectedTool,
+              initialValue: _selectedTool,
               decoration: const InputDecoration(labelText: 'Utility', border: OutlineInputBorder()),
               items: _tools.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
               onChanged: (v) {

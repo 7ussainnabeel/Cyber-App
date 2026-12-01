@@ -116,10 +116,10 @@ build_ipa() {
 
   local stage_dir
   stage_dir="$(mktemp -d)"
-  trap 'rm -rf "$stage_dir"' RETURN
   mkdir -p "${stage_dir}/Payload"
   cp -R "$runner_app" "${stage_dir}/Payload/"
   (cd "$stage_dir" && zip -qry "$IPA_OUT" Payload)
+  rm -rf "$stage_dir"
   log_info "Unsigned IPA ready for Impactor signing: $IPA_OUT"
 }
 

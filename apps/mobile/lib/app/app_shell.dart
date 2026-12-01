@@ -1,5 +1,8 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import '../core/config/server_config.dart';
 import '../core/database/unified_repository.dart';
+import '../core/sync/sync_client.dart';
 import '../modules/api_studio/api_studio_screen.dart';
 import '../modules/hardware_comms/hardware_comms_screen.dart';
 import '../modules/it_tools/it_tools_screen.dart';
@@ -58,6 +61,7 @@ class _DashboardHome extends StatefulWidget {
 
 class _DashboardHomeState extends State<_DashboardHome> {
   Map<String, int> _counts = {};
+  bool _serverOnline = false;
 
   @override
   void initState() {
@@ -67,7 +71,13 @@ class _DashboardHomeState extends State<_DashboardHome> {
 
   Future<void> _refresh() async {
     final c = await UnifiedRepository.instance.getDashboardCounts();
-    if (mounted) setState(() => _counts = c);
+    final online = await SyncClient.instance.isServerReachable();
+    if (mounted) {
+      setState(() {
+        _counts = c;
+        _serverOnline = online;
+      });
+    }
   }
 
   @override
@@ -96,10 +106,10 @@ class _DashboardHomeState extends State<_DashboardHome> {
           children: [
             Card(
               child: ListTile(
-                leading: const Icon(Icons.storage),
-                title: const Text('Single Unified Database Active'),
+                leading: Icon(_serverOnline ? Icons.cloud_done : Icons.cloud_off),
+                title: Text(_serverOnline ? 'Server Online (${ServerConfig.baseUrl})' : 'Offline Mode (Local Unified DB)'),
                 subtitle: Text(
-                  'unified_platform.db • ${_counts['services'] ?? 0} GitHub services cataloged',
+                  'unified_platform.db • ${_counts['services'] ?? 0} services • ${_counts['sync_pending'] ?? 0} pending sync',
                 ),
               ),
             ),

@@ -58,7 +58,7 @@ REPOS=(
   "snipe-it|https://github.com/snipe/snipe-it.git"
   "glpi|https://github.com/glpi-project/glpi.git"
   "zammad|https://github.com/zammad/zammad.git"
-  "freescout|https://github.com/freescout/freescout.git"
+  "freescout|https://github.com/freescout-helpdesk/freescout.git"
   "orangehrm|https://github.com/orangehrm/orangehrm.git"
   "frappe-hrms|https://github.com/frappe/hrms.git"
   "bookstack|https://github.com/BookStackApp/BookStack.git"

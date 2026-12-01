@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../../core/database/unified_repository.dart';
 
@@ -26,6 +27,13 @@ class _ApiStudioScreenState extends State<ApiStudioScreen> {
     _loadSaved();
   }
 
+  @override
+  void dispose() {
+    _urlCtrl.dispose();
+    _bodyCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadSaved() async {
     final rows = await _repo.listAll('api_requests', orderBy: 'id DESC');
     if (mounted) setState(() => _saved = rows);
@@ -49,7 +57,7 @@ class _ApiStudioScreenState extends State<ApiStudioScreen> {
       final body = await resp.transform(utf8.decoder).join();
       await _repo.insertRow('api_requests', {
         'collection_name': 'History',
-        'name': '${_method} ${uri.host}${uri.path}',
+        'name': '$_method ${uri.host}${uri.path}',
         'method': _method,
         'url': uri.toString(),
         'headers_json': '{}',

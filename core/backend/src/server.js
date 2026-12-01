@@ -4,12 +4,20 @@ import { createPool } from './db.js';
 import { hashPassword, signToken, verifyPassword, verifyToken } from './auth.js';
 
 const PORT = Number(process.env.PORT || 3000);
+const MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 if (!process.env.JWT_SECRET) {
   console.warn('[WARN] JWT_SECRET not set; using ephemeral secret for this process.');
 }
 
 const pool = createPool();
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
 
 function sendJson(res, status, data) {
   res.writeHead(status, {
@@ -23,10 +31,21 @@ function sendJson(res, status, data) {
 
 async function readBody(req) {
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
+  let totalBytes = 0;
+  for await (const chunk of req) {
+    totalBytes += chunk.length;
+    if (totalBytes > MAX_BODY_BYTES) {
+      throw new HttpError(413, 'Payload too large');
+    }
+    chunks.push(chunk);
+  }
   const raw = Buffer.concat(chunks).toString('utf8');
   if (!raw) return {};
-  return JSON.parse(raw);
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new HttpError(400, 'Invalid JSON body');
+  }
 }
 
 function authenticate(req) {
@@ -60,20 +79,42 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'username, email, and password are required' });
       }
       const pwHash = hashPassword(password);
-      const result = await pool.query(
-        `INSERT INTO users (username, email, display_name, password_hash)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id, username, email, display_name`,
-        [username, email, displayName || username, pwHash],
-      );
-      const user = result.rows[0];
-      await audit(user.id, 'register', 'users', user.id);
-      const token = signToken({ sub: user.id, username: user.username, role: 'viewer' }, JWT_SECRET);
-      return sendJson(res, 201, { user, token });
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const result = await client.query(
+          `INSERT INTO users (username, email, display_name, password_hash)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id, username, email, display_name`,
+          [username, email, displayName || username, pwHash],
+        );
+        const user = result.rows[0];
+        await client.query(
+          `INSERT INTO user_roles (user_id, role_id)
+           SELECT $1, id FROM roles WHERE name = 'viewer'
+           ON CONFLICT DO NOTHING`,
+          [user.id],
+        );
+        await client.query('COMMIT');
+        await audit(user.id, 'register', 'users', user.id);
+        const token = signToken({ sub: user.id, username: user.username, role: 'viewer' }, JWT_SECRET);
+        return sendJson(res, 201, { user, token });
+      } catch (err) {
+        await client.query('ROLLBACK');
+        if (err.code === '23505') {
+          return sendJson(res, 409, { error: 'Username or email already exists' });
+        }
+        throw err;
+      } finally {
+        client.release();
+      }
     }
 
     if (req.method === 'POST' && path === '/api/v1/auth/login') {
       const { username, password } = await readBody(req);
+      if (!username || !password) {
+        return sendJson(res, 400, { error: 'username and password are required' });
+      }
       const result = await pool.query(
         `SELECT u.id, u.username, u.email, u.password_hash,
                 COALESCE(array_agg(r.name) FILTER (WHERE r.name IS NOT NULL), '{}') AS roles
@@ -116,13 +157,18 @@ const server = http.createServer(async (req, res) => {
       if (!assetTag || !name || !assetType) {
         return sendJson(res, 400, { error: 'assetTag, name, assetType required' });
       }
-      const { rows } = await pool.query(
-        `INSERT INTO assets (asset_tag, name, asset_type, owner_user_id, metadata)
-         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-        [assetTag, name, assetType, claims.sub, JSON.stringify(metadata || {})],
-      );
-      await audit(claims.sub, 'create', 'assets', rows[0].id);
-      return sendJson(res, 201, { item: rows[0] });
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO assets (asset_tag, name, asset_type, owner_user_id, metadata)
+           VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+          [assetTag, name, assetType, claims.sub, JSON.stringify(metadata || {})],
+        );
+        await audit(claims.sub, 'create', 'assets', rows[0].id);
+        return sendJson(res, 201, { item: rows[0] });
+      } catch (err) {
+        if (err.code === '23505') return sendJson(res, 409, { error: 'Asset tag already exists' });
+        throw err;
+      }
     }
 
     if (req.method === 'GET' && path === '/api/v1/work-items') {
@@ -171,19 +217,44 @@ const server = http.createServer(async (req, res) => {
       if (!deviceId || !Array.isArray(mutations)) {
         return sendJson(res, 400, { error: 'deviceId and mutations[] required' });
       }
-      for (const m of mutations) {
-        await pool.query(
-          `INSERT INTO sync_outbox (device_id, entity_table, entity_id, operation, payload, synced)
-           VALUES ($1, $2, $3, $4, $5, TRUE)`,
-          [deviceId, m.entityTable, String(m.entityId), m.operation, JSON.stringify(m.payload || {})],
-        );
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        for (const m of mutations) {
+          if (!m || !m.entityTable || m.entityId == null || !m.operation) {
+            throw new HttpError(400, 'Each mutation requires entityTable, entityId, and operation');
+          }
+          await client.query(
+            `INSERT INTO sync_outbox (device_id, entity_table, entity_id, operation, payload, synced)
+             VALUES ($1, $2, $3, $4, $5, TRUE)`,
+            [deviceId, m.entityTable, String(m.entityId), m.operation, JSON.stringify(m.payload || {})],
+          );
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
       }
       await audit(claims.sub, 'sync_push', 'sync_outbox', deviceId, { count: mutations.length });
       return sendJson(res, 200, { accepted: mutations.length });
     }
 
+    if (req.method === 'GET' && path === '/api/v1/sync/pull') {
+      const sinceId = Number(url.searchParams.get('sinceId') || 0);
+      const { rows } = await pool.query(
+        'SELECT id, device_id, entity_table, entity_id, operation, payload, created_at FROM sync_outbox WHERE id > $1 ORDER BY id ASC LIMIT 200',
+        [Number.isFinite(sinceId) ? sinceId : 0],
+      );
+      return sendJson(res, 200, { items: rows });
+    }
+
     return sendJson(res, 404, { error: 'Not found' });
   } catch (err) {
+    if (err instanceof HttpError) {
+      return sendJson(res, err.status, { error: err.message });
+    }
     console.error('[ERROR]', err);
     return sendJson(res, 500, { error: err.message || 'Internal error' });
   }
