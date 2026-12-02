@@ -1,0 +1,12 @@
+{
+  "id": "dolphy",
+  "name": "Dolphy App",
+  "domainModule": "comms-hardware",
+  "integrationMode": "native",
+  "composeProfile": "comms",
+  "endpointUrl": null,
+  "healthPath": null,
+  "upstreamPath": "repositories/upstream/dolphy",
+  "upstreamUrl": "https://github.com/unvoiddd/Dolphy-App.git",
+  "commit": "db41e0b72a0090823595462bafd65f35eb57598f"
+}

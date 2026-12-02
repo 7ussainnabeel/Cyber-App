@@ -1,0 +1,72 @@
+{
+  "module": "identity-vault",
+  "repositoryCount": 5,
+  "repositories": [
+    {
+      "id": "2fauth",
+      "name": "2FAuth",
+      "integrationMode": "consolidated",
+      "composeProfile": "vault",
+      "capabilities": [
+        "totp",
+        "hotp",
+        "2fa"
+      ],
+      "upstreamPath": "repositories/upstream/2fauth",
+      "commit": "6ff68daafb9f87a25aa60f433c61041d342a2c0b",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "bitwarden-server",
+      "name": "Bitwarden Server",
+      "integrationMode": "adapter",
+      "composeProfile": "vault",
+      "capabilities": [
+        "password-vault",
+        "enterprise-iam"
+      ],
+      "upstreamPath": "repositories/upstream/bitwarden-server",
+      "commit": "174814f0989e23952d96226294e7b3c539c894d5",
+      "licenseFile": "LICENSE_FAQ.md"
+    },
+    {
+      "id": "keepassxc",
+      "name": "KeePassXC",
+      "integrationMode": "native",
+      "composeProfile": "vault",
+      "capabilities": [
+        "kdbx",
+        "offline-vault"
+      ],
+      "upstreamPath": "repositories/upstream/keepassxc",
+      "commit": "98c810334da539d3cc4671d8c7db8da5d5321459",
+      "licenseFile": "LICENSE.CC0"
+    },
+    {
+      "id": "passbolt",
+      "name": "Passbolt",
+      "integrationMode": "adapter",
+      "composeProfile": "vault",
+      "capabilities": [
+        "team-passwords",
+        "pgp-vault"
+      ],
+      "upstreamPath": "repositories/upstream/passbolt",
+      "commit": "87281294c234653b9872b58e3bbcbab42493a71d",
+      "licenseFile": "LICENSE.txt"
+    },
+    {
+      "id": "vaultwarden",
+      "name": "Vaultwarden",
+      "integrationMode": "adapter",
+      "composeProfile": "vault",
+      "capabilities": [
+        "password-vault",
+        "bitwarden-api"
+      ],
+      "upstreamPath": "repositories/upstream/vaultwarden",
+      "commit": "dbd7829ed140ae3458abc97dedec9a4421ddff42",
+      "licenseFile": "LICENSE.txt"
+    }
+  ]
+}

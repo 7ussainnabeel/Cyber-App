@@ -1,0 +1,12 @@
+{
+  "id": "synapse",
+  "name": "Matrix Synapse",
+  "domainModule": "comms-hardware",
+  "integrationMode": "adapter",
+  "composeProfile": "comms",
+  "endpointUrl": "http://localhost:8008",
+  "healthPath": "/_matrix/client/versions",
+  "upstreamPath": "repositories/upstream/synapse",
+  "upstreamUrl": "https://github.com/element-hq/synapse.git",
+  "commit": "850d8c6d748b304ea4f47874cac0fec3b3806a70"
+}

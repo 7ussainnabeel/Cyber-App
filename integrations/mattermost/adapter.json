@@ -1,0 +1,12 @@
+{
+  "id": "mattermost",
+  "name": "Mattermost",
+  "domainModule": "comms-hardware",
+  "integrationMode": "adapter",
+  "composeProfile": "comms",
+  "endpointUrl": "http://localhost:8065",
+  "healthPath": "/api/v4/system/ping",
+  "upstreamPath": "repositories/upstream/mattermost",
+  "upstreamUrl": "https://github.com/mattermost/mattermost.git",
+  "commit": "bb899772282ba447d6c96b6c49045ca0f7ffba21"
+}

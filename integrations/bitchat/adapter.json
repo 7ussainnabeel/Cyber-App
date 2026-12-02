@@ -1,0 +1,12 @@
+{
+  "id": "bitchat",
+  "name": "BitChat (Apple)",
+  "domainModule": "comms-hardware",
+  "integrationMode": "native",
+  "composeProfile": "comms",
+  "endpointUrl": null,
+  "healthPath": null,
+  "upstreamPath": "repositories/upstream/bitchat",
+  "upstreamUrl": "https://github.com/permissionlesstech/bitchat.git",
+  "commit": "b763f1baa6793409009494fcddb4187fb2a4b25c"
+}

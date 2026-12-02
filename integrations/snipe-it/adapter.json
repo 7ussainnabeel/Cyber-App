@@ -1,0 +1,12 @@
+{
+  "id": "snipe-it",
+  "name": "Snipe-IT",
+  "domainModule": "it-infrastructure",
+  "integrationMode": "consolidated",
+  "composeProfile": "it-ops",
+  "endpointUrl": "http://localhost:8086",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/snipe-it",
+  "upstreamUrl": "https://github.com/snipe/snipe-it.git",
+  "commit": "8986cbdbffb9ac7b5a50a75efb0442f236336e95"
+}

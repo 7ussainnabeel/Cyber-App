@@ -1,0 +1,243 @@
+{
+  "users": [],
+  "assets": [
+    {
+      "id": "068a5c4b-e0fe-490e-b9f1-098f09b98bc2",
+      "asset_tag": "CORE-SRV-01",
+      "name": "Unified Platform Gateway",
+      "asset_type": "server",
+      "status": "active",
+      "metadata": {
+        "cpu": "8 vCPU",
+        "ram": "32 GB",
+        "os": "Linux / Docker"
+      },
+      "created_at": "2026-12-02T07:13:50.750Z",
+      "updated_at": "2026-12-02T07:13:50.756Z"
+    },
+    {
+      "id": "3b744354-2380-40f9-92fc-a433f78d9424",
+      "asset_tag": "EDGE-RPI-01",
+      "name": "Raspberry Pi Sensor Node",
+      "asset_type": "endpoint",
+      "status": "active",
+      "metadata": {
+        "role": "Pi-hole + Suricata + BitChat Bridge"
+      },
+      "created_at": "2026-12-02T07:13:50.756Z",
+      "updated_at": "2026-12-02T07:13:50.756Z"
+    }
+  ],
+  "racks": [
+    {
+      "id": "c07d91e3-57e8-41d7-8f15-712ae50b495b",
+      "name": "Main Datacenter Rack A1",
+      "total_units": 42,
+      "power_budget_watts": 4500,
+      "units": [
+        {
+          "unit_number": 42,
+          "label": "Core Switch (48p)",
+          "status": "active"
+        },
+        {
+          "unit_number": 40,
+          "label": "Headscale / Pi-hole Appliance",
+          "status": "active"
+        },
+        {
+          "unit_number": 38,
+          "label": "Unified Core Server",
+          "status": "active"
+        },
+        {
+          "unit_number": 34,
+          "label": "Wazuh + Timesketch Node",
+          "status": "active"
+        }
+      ]
+    }
+  ],
+  "networks": [
+    {
+      "id": "4c659c6b-fa44-4df1-a215-135981927c95",
+      "name": "Core Management VLAN",
+      "cidr": "10.10.0.0/24",
+      "vlan_id": 10,
+      "gateway": "10.10.0.1",
+      "description": "Internal control plane & Docker bridge"
+    },
+    {
+      "id": "007021fc-51f0-4d78-8d6e-2fd035294241",
+      "name": "Security Monitoring VLAN",
+      "cidr": "10.20.0.0/24",
+      "vlan_id": 20,
+      "gateway": "10.20.0.1",
+      "description": "Wazuh, Suricata, Zeek, and scan workers"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "bc10d2f8-d3fc-45a0-abba-2a6cbe412182",
+      "item_type": "task",
+      "title": "Verify all 61 upstream repositories in Unified Registry",
+      "description": "Confirm repository manifest, license inventory, and service adapters.",
+      "priority": "high",
+      "status": "in_progress",
+      "created_at": "2026-12-02T07:13:50.756Z",
+      "updated_at": "2026-12-02T07:13:50.756Z"
+    },
+    {
+      "id": "2623daef-77ec-4c41-9752-0e5bbbacbedf",
+      "item_type": "incident",
+      "title": "Review Wazuh & Suricata baseline alert rules",
+      "description": "Correlate network IDS rules with TheHive incident templates.",
+      "priority": "medium",
+      "status": "open",
+      "created_at": "2026-12-02T07:13:50.756Z",
+      "updated_at": "2026-12-02T07:13:50.756Z"
+    },
+    {
+      "id": "cb578d71-c22c-4e86-b761-8c8e325e9e4f",
+      "item_type": "ticket",
+      "title": "Provision Headscale mesh node for Raspberry Pi sensor",
+      "description": "Enroll edge sensor into Core Management VLAN.",
+      "priority": "medium",
+      "status": "review",
+      "created_at": "2026-12-02T07:13:50.756Z",
+      "updated_at": "2026-12-02T07:13:50.756Z"
+    }
+  ],
+  "projects": [
+    {
+      "id": "faafbfed-fa45-4975-98aa-cd0dd22610aa",
+      "key": "CORE",
+      "name": "Unified Platform Core",
+      "description": "All-in-One Cyber & IT ecosystem"
+    },
+    {
+      "id": "99cbe920-bc69-4a96-b150-f3ef87ac3526",
+      "key": "SOC",
+      "name": "Security Operations",
+      "description": "Wazuh, Suricata, TheHive, Timesketch, MobSF"
+    }
+  ],
+  "messages": [
+    {
+      "id": "ced8e1e1-da97-461e-bc5d-2d74a3759567",
+      "channel": "#general",
+      "transport": "matrix_mattermost",
+      "sender": "system",
+      "body": "Unified Comms Hub online (Matrix Synapse, Mattermost, Zulip, Rocket.Chat & BitChat BLE Mesh).",
+      "created_at": "2026-12-02T07:13:50.756Z"
+    },
+    {
+      "id": "366fed69-b5a1-412a-90a2-e3e40932c2a5",
+      "channel": "#bitchat-mesh",
+      "transport": "ble_mesh",
+      "sender": "edge-rpi-01",
+      "body": "BLE Mesh beacon active — offline peer queue ready.",
+      "created_at": "2026-12-02T07:13:50.756Z"
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "1ac74ddb-b081-4761-a63c-f96842f78282",
+      "title": "Unified Platform Network & Service Topology",
+      "nodes": [
+        {
+          "id": "caddy",
+          "label": "Caddy Gateway (:80/:443)",
+          "x": 60,
+          "y": 40
+        },
+        {
+          "id": "core",
+          "label": "Core Backend (:3000)",
+          "x": 320,
+          "y": 40
+        },
+        {
+          "id": "pg",
+          "label": "PostgreSQL + Redis",
+          "x": 580,
+          "y": 40
+        },
+        {
+          "id": "sec",
+          "label": "Security Stack (Wazuh/Trivy/ZAP)",
+          "x": 180,
+          "y": 150
+        },
+        {
+          "id": "ai",
+          "label": "AI Lab (Ollama + Qdrant)",
+          "x": 460,
+          "y": 150
+        }
+      ],
+      "edges": [
+        [
+          "caddy",
+          "core"
+        ],
+        [
+          "core",
+          "pg"
+        ],
+        [
+          "core",
+          "sec"
+        ],
+        [
+          "core",
+          "ai"
+        ]
+      ],
+      "updated_at": "2026-12-02T07:13:50.756Z"
+    }
+  ],
+  "scans": [],
+  "securityFindings": [
+    {
+      "id": "72cfbd56-bf6d-4768-bb97-28fe9428aab7",
+      "source_engine": "trivy",
+      "cve_id": "CVE-2024-0000",
+      "severity": "low",
+      "title": "Baseline container image SBOM audit pending",
+      "description": "Run Trivy against local images once Docker security profile is active.",
+      "status": "open",
+      "detected_at": "2026-12-02T07:13:50.756Z"
+    }
+  ],
+  "knowledgeItems": [
+    {
+      "id": "0aef338f-2d4c-48eb-bea0-704336cb850b",
+      "category": "Architecture",
+      "title": "Unified All-in-One System Runbook",
+      "content": "All 61 repositories in repositories/upstream/ are indexed by the Unified Registry and grouped into modular Docker profiles: core, security, it-ops, knowledge, vault, ai, and comms.",
+      "tags": [
+        "runbook",
+        "architecture",
+        "unified"
+      ],
+      "updated_at": "2026-12-02T07:13:50.756Z"
+    }
+  ],
+  "apiRequests": [
+    {
+      "id": "3788b2e1-d072-4502-ae50-6f864d4e9919",
+      "collection_name": "Unified Core",
+      "name": "List All Repositories",
+      "method": "GET",
+      "url": "/api/v1/repositories",
+      "headers": {},
+      "body": "",
+      "updated_at": "2026-12-02T07:13:50.756Z"
+    }
+  ],
+  "auditLogs": [],
+  "syncOutbox": [],
+  "nextOutboxId": 1,
+  "nextAuditId": 1
+}

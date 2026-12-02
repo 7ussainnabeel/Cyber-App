@@ -1,17 +1,17 @@
 {
-  "platformName": "Unified Cyber & IT Platform",
-  "shortName": "UnifiedPlatform",
-  "tagline": "Self-Hosted Cybersecurity, Infrastructure, Developer & Knowledge Ecosystem",
+  "platformName": "AEGIS // Unified Cyber & SecOps Platform",
+  "shortName": "AEGIS SECOPS",
+  "tagline": "Unified Cybersecurity, Threat Ops, Infrastructure & Zero-Trust Command Center",
   "defaultLocale": "en",
   "supportedLocales": ["en", "ar"],
   "rtlLocales": ["ar"],
   "theme": {
     "defaultMode": "dark",
-    "primaryColor": "#0F766E",
-    "accentColor": "#0284C7",
-    "dangerColor": "#DC2626",
-    "warningColor": "#D97706",
-    "successColor": "#16A34A"
+    "primaryColor": "#00E5C3",
+    "accentColor": "#0EA5E9",
+    "dangerColor": "#FF4D5A",
+    "warningColor": "#F59E0B",
+    "successColor": "#22C55E"
   },
   "assets": {
     "logoLight": "assets/branding/logo-light.svg",

@@ -1,0 +1,12 @@
+{
+  "id": "age",
+  "name": "age",
+  "domainModule": "privacy-crypto",
+  "integrationMode": "consolidated",
+  "composeProfile": "core",
+  "endpointUrl": null,
+  "healthPath": null,
+  "upstreamPath": "repositories/upstream/age",
+  "upstreamUrl": "https://github.com/FiloSottile/age.git",
+  "commit": "b74dce4cdbe35b5e5f66c06d9612b72f89028758"
+}

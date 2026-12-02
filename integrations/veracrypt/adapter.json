@@ -1,0 +1,12 @@
+{
+  "id": "veracrypt",
+  "name": "VeraCrypt",
+  "domainModule": "privacy-crypto",
+  "integrationMode": "native",
+  "composeProfile": "vault",
+  "endpointUrl": null,
+  "healthPath": null,
+  "upstreamPath": "repositories/upstream/veracrypt",
+  "upstreamUrl": "https://github.com/veracrypt/VeraCrypt.git",
+  "commit": "f38c80905e0adb484fb32cb9d188c07bbc10c2ad"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "zeek",
+  "name": "Zeek",
+  "domainModule": "cybersecurity",
+  "integrationMode": "adapter",
+  "composeProfile": "security",
+  "endpointUrl": "http://localhost:9200",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/zeek",
+  "upstreamUrl": "https://github.com/zeek/zeek.git",
+  "commit": "d57e0fed9d4543749da41ac668a11fb8c34ac4f5"
+}

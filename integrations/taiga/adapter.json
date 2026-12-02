@@ -1,0 +1,12 @@
+{
+  "id": "taiga",
+  "name": "Taiga",
+  "domainModule": "project-mgmt",
+  "integrationMode": "adapter",
+  "composeProfile": "it-ops",
+  "endpointUrl": "http://localhost:9001",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/taiga",
+  "upstreamUrl": "https://github.com/taigaio/taiga-back.git",
+  "commit": "8ab6a4e3b5f6fbbfcbf108a6449011f07b7308aa"
+}

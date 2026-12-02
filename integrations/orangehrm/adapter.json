@@ -1,0 +1,12 @@
+{
+  "id": "orangehrm",
+  "name": "OrangeHRM",
+  "domainModule": "it-infrastructure",
+  "integrationMode": "adapter",
+  "composeProfile": "it-ops",
+  "endpointUrl": "http://localhost:8089",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/orangehrm",
+  "upstreamUrl": "https://github.com/orangehrm/orangehrm.git",
+  "commit": "230e9cfbe33c45a81e0186d5077709171cea2c7e"
+}

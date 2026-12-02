@@ -1,0 +1,12 @@
+{
+  "id": "trivy",
+  "name": "Trivy",
+  "domainModule": "cybersecurity",
+  "integrationMode": "consolidated",
+  "composeProfile": "security",
+  "endpointUrl": "http://localhost:4954",
+  "healthPath": "/healthz",
+  "upstreamPath": "repositories/upstream/trivy",
+  "upstreamUrl": "https://github.com/aquasecurity/trivy.git",
+  "commit": "e7c7720564f96b2c53b9837c95f6431f3a5690a1"
+}

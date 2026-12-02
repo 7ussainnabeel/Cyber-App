@@ -1,0 +1,12 @@
+{
+  "id": "nmap",
+  "name": "Nmap",
+  "domainModule": "cybersecurity",
+  "integrationMode": "consolidated",
+  "composeProfile": "security",
+  "endpointUrl": null,
+  "healthPath": null,
+  "upstreamPath": "repositories/upstream/nmap",
+  "upstreamUrl": "https://github.com/nmap/nmap.git",
+  "commit": "4ebce043c4bcd4ee18d3da3388be0e066256b7d1"
+}

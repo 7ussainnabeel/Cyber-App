@@ -1,0 +1,12 @@
+{
+  "id": "element-android",
+  "name": "Element Android",
+  "domainModule": "comms-hardware",
+  "integrationMode": "native",
+  "composeProfile": "comms",
+  "endpointUrl": null,
+  "healthPath": null,
+  "upstreamPath": "repositories/upstream/element-android",
+  "upstreamUrl": "https://github.com/element-hq/element-android.git",
+  "commit": "08dc499968c2a7f8b6e8a25a0a834a8a783376e7"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "nuclei",
+  "name": "Nuclei",
+  "domainModule": "cybersecurity",
+  "integrationMode": "consolidated",
+  "composeProfile": "security",
+  "endpointUrl": null,
+  "healthPath": null,
+  "upstreamPath": "repositories/upstream/nuclei",
+  "upstreamUrl": "https://github.com/projectdiscovery/nuclei.git",
+  "commit": "f710b6d892235553e66395d6664ade6e743c20f2"
+}

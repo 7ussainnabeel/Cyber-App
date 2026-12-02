@@ -1,0 +1,60 @@
+{
+  "module": "developer-ai",
+  "repositoryCount": 4,
+  "repositories": [
+    {
+      "id": "appwrite",
+      "name": "Appwrite",
+      "integrationMode": "adapter",
+      "composeProfile": "ai",
+      "capabilities": [
+        "baas",
+        "functions",
+        "storage"
+      ],
+      "upstreamPath": "repositories/upstream/appwrite",
+      "commit": "5da2b9b1e8b0470474bc2ae5cd7d98297ae625c2",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "it-tools",
+      "name": "IT-Tools",
+      "integrationMode": "consolidated",
+      "composeProfile": "core",
+      "capabilities": [
+        "dev-utils",
+        "encoders",
+        "calculators"
+      ],
+      "upstreamPath": "repositories/upstream/it-tools",
+      "commit": "d505845f918e946ec300af7b36efc107e2f66e9e",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "integrationMode": "adapter",
+      "composeProfile": "ai",
+      "capabilities": [
+        "local-llm",
+        "ai-inference"
+      ],
+      "upstreamPath": "repositories/upstream/ollama",
+      "commit": "05414188a752f26d61d5303fce5846fcdd4bc894",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "qdrant",
+      "name": "Qdrant",
+      "integrationMode": "adapter",
+      "composeProfile": "ai",
+      "capabilities": [
+        "vector-db",
+        "rag"
+      ],
+      "upstreamPath": "repositories/upstream/qdrant",
+      "commit": "23065a0bf6857c3e5da45f6c8939cc746cc0580e",
+      "licenseFile": "LICENSE"
+    }
+  ]
+}

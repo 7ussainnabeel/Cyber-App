@@ -1,0 +1,12 @@
+{
+  "id": "docmost",
+  "name": "Docmost",
+  "domainModule": "knowledge-docs",
+  "integrationMode": "adapter",
+  "composeProfile": "knowledge",
+  "endpointUrl": "http://localhost:3005",
+  "healthPath": "/api/health",
+  "upstreamPath": "repositories/upstream/docmost",
+  "upstreamUrl": "https://github.com/docmost/docmost.git",
+  "commit": "abff8121bed9c86a2ac432187d63c8d1fe41c2b4"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "vaultwarden",
+  "name": "Vaultwarden",
+  "domainModule": "identity-vault",
+  "integrationMode": "adapter",
+  "composeProfile": "vault",
+  "endpointUrl": "http://localhost:8222",
+  "healthPath": "/alive",
+  "upstreamPath": "repositories/upstream/vaultwarden",
+  "upstreamUrl": "https://github.com/dani-garcia/vaultwarden.git",
+  "commit": "dbd7829ed140ae3458abc97dedec9a4421ddff42"
+}

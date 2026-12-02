@@ -1,0 +1,137 @@
+{
+  "module": "comms-hardware",
+  "repositoryCount": 10,
+  "repositories": [
+    {
+      "id": "bitchat",
+      "name": "BitChat (Apple)",
+      "integrationMode": "native",
+      "composeProfile": "comms",
+      "capabilities": [
+        "ble-mesh",
+        "offline-chat",
+        "ios-macos"
+      ],
+      "upstreamPath": "repositories/upstream/bitchat",
+      "commit": "b763f1baa6793409009494fcddb4187fb2a4b25c",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "bitchat-android",
+      "name": "BitChat (Android)",
+      "integrationMode": "native",
+      "composeProfile": "comms",
+      "capabilities": [
+        "ble-mesh",
+        "offline-chat",
+        "android"
+      ],
+      "upstreamPath": "repositories/upstream/bitchat-android",
+      "commit": "cd9828afd6676a5e4f64e5d178f8624d7aac8eb9",
+      "licenseFile": "LICENSE.md"
+    },
+    {
+      "id": "dolphy",
+      "name": "Dolphy App",
+      "integrationMode": "native",
+      "composeProfile": "comms",
+      "capabilities": [
+        "rf",
+        "nfc",
+        "hardware-lab"
+      ],
+      "upstreamPath": "repositories/upstream/dolphy",
+      "commit": "db41e0b72a0090823595462bafd65f35eb57598f",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "element-android",
+      "name": "Element Android",
+      "integrationMode": "native",
+      "composeProfile": "comms",
+      "capabilities": [
+        "matrix-client",
+        "android"
+      ],
+      "upstreamPath": "repositories/upstream/element-android",
+      "commit": "08dc499968c2a7f8b6e8a25a0a834a8a783376e7",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "element-x-ios",
+      "name": "Element X iOS",
+      "integrationMode": "native",
+      "composeProfile": "comms",
+      "capabilities": [
+        "matrix-client",
+        "ios"
+      ],
+      "upstreamPath": "repositories/upstream/element-x-ios",
+      "commit": "0d44399dc25d469677b5a495eba693430efa0e78",
+      "licenseFile": "none"
+    },
+    {
+      "id": "mattermost",
+      "name": "Mattermost",
+      "integrationMode": "adapter",
+      "composeProfile": "comms",
+      "capabilities": [
+        "team-chat",
+        "ops-channels"
+      ],
+      "upstreamPath": "repositories/upstream/mattermost",
+      "commit": "bb899772282ba447d6c96b6c49045ca0f7ffba21",
+      "licenseFile": "LICENSE.txt"
+    },
+    {
+      "id": "nextcloud-spreed",
+      "name": "Nextcloud Talk",
+      "integrationMode": "adapter",
+      "composeProfile": "comms",
+      "capabilities": [
+        "webrtc",
+        "video-calls"
+      ],
+      "upstreamPath": "repositories/upstream/nextcloud-spreed",
+      "commit": "7926380592a512e9ee8ffcb90cafdde4d162e831",
+      "licenseFile": "none"
+    },
+    {
+      "id": "rocketchat",
+      "name": "Rocket.Chat",
+      "integrationMode": "adapter",
+      "composeProfile": "comms",
+      "capabilities": [
+        "team-chat"
+      ],
+      "upstreamPath": "repositories/upstream/rocketchat",
+      "commit": "d97d125a29c4e8e979b9346ef95dbd73af66a883",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "synapse",
+      "name": "Matrix Synapse",
+      "integrationMode": "adapter",
+      "composeProfile": "comms",
+      "capabilities": [
+        "matrix",
+        "e2ee-chat"
+      ],
+      "upstreamPath": "repositories/upstream/synapse",
+      "commit": "850d8c6d748b304ea4f47874cac0fec3b3806a70",
+      "licenseFile": "LICENSE-AGPL-3.0"
+    },
+    {
+      "id": "zulip",
+      "name": "Zulip",
+      "integrationMode": "adapter",
+      "composeProfile": "comms",
+      "capabilities": [
+        "threaded-chat"
+      ],
+      "upstreamPath": "repositories/upstream/zulip",
+      "commit": "e3f5a99c1446fa07ef1cdfff02e59c00e55f699d",
+      "licenseFile": "LICENSE"
+    }
+  ]
+}

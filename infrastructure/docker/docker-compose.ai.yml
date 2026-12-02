@@ -1,0 +1,26 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: unified-ai-ollama
+    restart: unless-stopped
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - unified_ollama_data:/root/.ollama
+    networks:
+      - unified_core_net
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: unified-ai-qdrant
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - unified_qdrant_data:/qdrant/storage
+    networks:
+      - unified_core_net
+
+volumes:
+  unified_ollama_data:
+  unified_qdrant_data:

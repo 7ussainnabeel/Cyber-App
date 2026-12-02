@@ -1,0 +1,12 @@
+{
+  "id": "zammad",
+  "name": "Zammad",
+  "domainModule": "it-infrastructure",
+  "integrationMode": "consolidated",
+  "composeProfile": "it-ops",
+  "endpointUrl": "http://localhost:8088",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/zammad",
+  "upstreamUrl": "https://github.com/zammad/zammad.git",
+  "commit": "2762cb2a815b49415818e96a3e7a6c822d329bfc"
+}

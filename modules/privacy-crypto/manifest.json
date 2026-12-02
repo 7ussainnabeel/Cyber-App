@@ -1,0 +1,58 @@
+{
+  "module": "privacy-crypto",
+  "repositoryCount": 4,
+  "repositories": [
+    {
+      "id": "age",
+      "name": "age",
+      "integrationMode": "consolidated",
+      "composeProfile": "core",
+      "capabilities": [
+        "file-encryption",
+        "modern-crypto"
+      ],
+      "upstreamPath": "repositories/upstream/age",
+      "commit": "b74dce4cdbe35b5e5f66c06d9612b72f89028758",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "cryptomator",
+      "name": "Cryptomator",
+      "integrationMode": "native",
+      "composeProfile": "vault",
+      "capabilities": [
+        "file-encryption",
+        "client-crypto"
+      ],
+      "upstreamPath": "repositories/upstream/cryptomator",
+      "commit": "84505d138a74260545ee7a8e8f80263bf4f7d3b0",
+      "licenseFile": "none"
+    },
+    {
+      "id": "openssl",
+      "name": "OpenSSL",
+      "integrationMode": "consolidated",
+      "composeProfile": "core",
+      "capabilities": [
+        "tls",
+        "pki",
+        "x509"
+      ],
+      "upstreamPath": "repositories/upstream/openssl",
+      "commit": "2c112b259312115ff6a880cf6a3cf47acc7f8b8d",
+      "licenseFile": "LICENSE.txt"
+    },
+    {
+      "id": "veracrypt",
+      "name": "VeraCrypt",
+      "integrationMode": "native",
+      "composeProfile": "vault",
+      "capabilities": [
+        "disk-encryption"
+      ],
+      "upstreamPath": "repositories/upstream/veracrypt",
+      "commit": "f38c80905e0adb484fb32cb9d188c07bbc10c2ad",
+      "licenseFile": "License.txt"
+    }
+  ]
+}

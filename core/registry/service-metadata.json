@@ -1,0 +1,612 @@
+{
+  "wazuh": {
+    "name": "Wazuh",
+    "category": "Cybersecurity",
+    "integrationMode": "adapter",
+    "composeProfile": "security",
+    "defaultPort": 55000,
+    "healthPath": "/api/v1/cluster/status",
+    "capabilities": ["siem", "edr", "compliance"],
+    "description": "Unified XDR and SIEM protection for endpoints and cloud workloads"
+  },
+  "suricata": {
+    "name": "Suricata",
+    "category": "Cybersecurity",
+    "integrationMode": "adapter",
+    "composeProfile": "security",
+    "defaultPort": 9200,
+    "healthPath": "/",
+    "capabilities": ["ids", "ips", "nsm"],
+    "description": "High-performance network IDS, IPS, and network security monitoring"
+  },
+  "zeek": {
+    "name": "Zeek",
+    "category": "Cybersecurity",
+    "integrationMode": "adapter",
+    "composeProfile": "security",
+    "defaultPort": 9200,
+    "healthPath": "/",
+    "capabilities": ["nsm", "protocol-analysis"],
+    "description": "Passive open-source network traffic analyzer and protocol logger"
+  },
+  "nmap": {
+    "name": "Nmap",
+    "category": "Cybersecurity",
+    "integrationMode": "consolidated",
+    "composeProfile": "security",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["port-scan", "host-discovery"],
+    "description": "Network discovery and security auditing worker"
+  },
+  "greenbone": {
+    "name": "Greenbone / OpenVAS",
+    "category": "Cybersecurity",
+    "integrationMode": "adapter",
+    "composeProfile": "security",
+    "defaultPort": 9392,
+    "healthPath": "/",
+    "capabilities": ["vuln-scan", "cve"],
+    "description": "Full-featured vulnerability management and scanning engine"
+  },
+  "zap": {
+    "name": "OWASP ZAP",
+    "category": "Cybersecurity",
+    "integrationMode": "adapter",
+    "composeProfile": "security",
+    "defaultPort": 8080,
+    "healthPath": "/JSON/core/view/version/",
+    "capabilities": ["dast", "web-scan"],
+    "description": "Dynamic application security testing (DAST) web scanner"
+  },
+  "nuclei": {
+    "name": "Nuclei",
+    "category": "Cybersecurity",
+    "integrationMode": "consolidated",
+    "composeProfile": "security",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["template-scan", "cve"],
+    "description": "Fast, customizable template-based vulnerability scanner"
+  },
+  "trivy": {
+    "name": "Trivy",
+    "category": "Cybersecurity",
+    "integrationMode": "consolidated",
+    "composeProfile": "security",
+    "defaultPort": 4954,
+    "healthPath": "/healthz",
+    "capabilities": ["container-scan", "sbom", "iac-scan"],
+    "description": "All-in-one vulnerability, misconfiguration, secret, and SBOM scanner"
+  },
+  "gitleaks": {
+    "name": "Gitleaks",
+    "category": "Cybersecurity",
+    "integrationMode": "consolidated",
+    "composeProfile": "security",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["secret-scan", "sast"],
+    "description": "SAST tool for detecting hardcoded secrets in repositories"
+  },
+  "velociraptor": {
+    "name": "Velociraptor",
+    "category": "Cybersecurity",
+    "integrationMode": "adapter",
+    "composeProfile": "security",
+    "defaultPort": 8889,
+    "healthPath": "/",
+    "capabilities": ["dfir", "endpoint-forensics"],
+    "description": "Advanced digital forensics and incident response (DFIR) platform"
+  },
+  "thehive": {
+    "name": "TheHive",
+    "category": "Cybersecurity",
+    "integrationMode": "adapter",
+    "composeProfile": "security",
+    "defaultPort": 9000,
+    "healthPath": "/api/status",
+    "capabilities": ["soar", "incident-response"],
+    "description": "Scalable security incident response and case management platform"
+  },
+  "timesketch": {
+    "name": "Timesketch",
+    "category": "Cybersecurity",
+    "integrationMode": "adapter",
+    "composeProfile": "security",
+    "defaultPort": 5000,
+    "healthPath": "/",
+    "capabilities": ["forensic-timeline", "dfir"],
+    "description": "Collaborative forensic timeline analysis"
+  },
+  "mobsf": {
+    "name": "MobSF",
+    "category": "Cybersecurity",
+    "integrationMode": "adapter",
+    "composeProfile": "security",
+    "defaultPort": 8000,
+    "healthPath": "/",
+    "capabilities": ["mobile-sast", "mobile-dast", "apk-ipa"],
+    "description": "Mobile Security Framework for Android/iOS static & dynamic analysis"
+  },
+  "vaultwarden": {
+    "name": "Vaultwarden",
+    "category": "Identity & Vault",
+    "integrationMode": "adapter",
+    "composeProfile": "vault",
+    "defaultPort": 8222,
+    "healthPath": "/alive",
+    "capabilities": ["password-vault", "bitwarden-api"],
+    "description": "Isolated Bitwarden-compatible password & secret vault server"
+  },
+  "bitwarden-server": {
+    "name": "Bitwarden Server",
+    "category": "Identity & Vault",
+    "integrationMode": "adapter",
+    "composeProfile": "vault",
+    "defaultPort": 8223,
+    "healthPath": "/alive",
+    "capabilities": ["password-vault", "enterprise-iam"],
+    "description": "Enterprise Bitwarden server backend reference"
+  },
+  "passbolt": {
+    "name": "Passbolt",
+    "category": "Identity & Vault",
+    "integrationMode": "adapter",
+    "composeProfile": "vault",
+    "defaultPort": 8224,
+    "healthPath": "/healthcheck/status.json",
+    "capabilities": ["team-passwords", "pgp-vault"],
+    "description": "OpenPGP-based team password manager"
+  },
+  "keepassxc": {
+    "name": "KeePassXC",
+    "category": "Identity & Vault",
+    "integrationMode": "native",
+    "composeProfile": "vault",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["kdbx", "offline-vault"],
+    "description": "Cross-platform offline KDBX password database compatibility"
+  },
+  "2fauth": {
+    "name": "2FAuth",
+    "category": "Identity & Vault",
+    "integrationMode": "consolidated",
+    "composeProfile": "vault",
+    "defaultPort": 8225,
+    "healthPath": "/api/v1/health",
+    "capabilities": ["totp", "hotp", "2fa"],
+    "description": "Self-hosted 2FA/TOTP manager with built-in RFC 6238 engine"
+  },
+  "openproject": {
+    "name": "OpenProject",
+    "category": "Project & IT Mgmt",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 8081,
+    "healthPath": "/health_checks/default",
+    "capabilities": ["project-management", "gantt"],
+    "description": "Classic & agile project management suite"
+  },
+  "vikunja": {
+    "name": "Vikunja",
+    "category": "Project & IT Mgmt",
+    "integrationMode": "consolidated",
+    "composeProfile": "it-ops",
+    "defaultPort": 3456,
+    "healthPath": "/api/v1/info",
+    "capabilities": ["tasks", "kanban"],
+    "description": "Self-hosted to-do list and task orchestration"
+  },
+  "taiga": {
+    "name": "Taiga",
+    "category": "Project & IT Mgmt",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 9001,
+    "healthPath": "/",
+    "capabilities": ["scrum", "agile"],
+    "description": "Agile project management for cross-functional teams"
+  },
+  "leantime": {
+    "name": "Leantime",
+    "category": "Project & IT Mgmt",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 8082,
+    "healthPath": "/",
+    "capabilities": ["strategy", "pm"],
+    "description": "Strategic project management system"
+  },
+  "plane": {
+    "name": "Plane",
+    "category": "Project & IT Mgmt",
+    "integrationMode": "consolidated",
+    "composeProfile": "it-ops",
+    "defaultPort": 8083,
+    "healthPath": "/",
+    "capabilities": ["issues", "sprints", "cycles"],
+    "description": "Modern issue tracking, sprints, and project cycles"
+  },
+  "kanboard": {
+    "name": "Kanboard",
+    "category": "Project & IT Mgmt",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 8084,
+    "healthPath": "/",
+    "capabilities": ["kanban"],
+    "description": "Lightweight Kanban project management"
+  },
+  "wekan": {
+    "name": "WeKan",
+    "category": "Project & IT Mgmt",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 8085,
+    "healthPath": "/",
+    "capabilities": ["kanban"],
+    "description": "Open-source collaborative Kanban boards"
+  },
+  "redmine": {
+    "name": "Redmine",
+    "category": "Project & IT Mgmt",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 3001,
+    "healthPath": "/",
+    "capabilities": ["issue-tracking", "wiki"],
+    "description": "Flexible project management and issue tracking"
+  },
+  "worklenz": {
+    "name": "Worklenz",
+    "category": "Project & IT Mgmt",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 3002,
+    "healthPath": "/",
+    "capabilities": ["resource-planning", "pm"],
+    "description": "Resource and project management platform"
+  },
+  "snipe-it": {
+    "name": "Snipe-IT",
+    "category": "IT & Infrastructure",
+    "integrationMode": "consolidated",
+    "composeProfile": "it-ops",
+    "defaultPort": 8086,
+    "healthPath": "/",
+    "capabilities": ["itam", "asset-tracking", "licenses"],
+    "description": "IT asset, license, and hardware inventory management"
+  },
+  "glpi": {
+    "name": "GLPI",
+    "category": "IT & Infrastructure",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 8087,
+    "healthPath": "/",
+    "capabilities": ["itsm", "cmdb", "helpdesk"],
+    "description": "IT Service Management (ITSM) and CMDB platform"
+  },
+  "zammad": {
+    "name": "Zammad",
+    "category": "IT & Infrastructure",
+    "integrationMode": "consolidated",
+    "composeProfile": "it-ops",
+    "defaultPort": 8088,
+    "healthPath": "/",
+    "capabilities": ["helpdesk", "ticketing"],
+    "description": "Helpdesk and customer/internal support ticketing"
+  },
+  "orangehrm": {
+    "name": "OrangeHRM",
+    "category": "IT & Infrastructure",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 8089,
+    "healthPath": "/",
+    "capabilities": ["hr", "directory"],
+    "description": "Human Resource Management and org directory"
+  },
+  "frappe-hrms": {
+    "name": "Frappe HRMS",
+    "category": "IT & Infrastructure",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 8090,
+    "healthPath": "/",
+    "capabilities": ["hr", "operations"],
+    "description": "Modern HR and payroll operations suite"
+  },
+  "rackline": {
+    "name": "Rackline",
+    "category": "IT & Infrastructure",
+    "integrationMode": "consolidated",
+    "composeProfile": "it-ops",
+    "defaultPort": 8091,
+    "healthPath": "/",
+    "capabilities": ["dcim", "rack-layout", "ipam"],
+    "description": "Datacenter rack elevation, hardware layout, and IPAM"
+  },
+  "pi-hole": {
+    "name": "Pi-hole",
+    "category": "IT & Infrastructure",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 8053,
+    "healthPath": "/admin/api.php?summary",
+    "capabilities": ["dns-sinkhole", "adblock"],
+    "description": "Network-wide DNS sinkhole and local DNS server"
+  },
+  "headscale": {
+    "name": "Headscale",
+    "category": "IT & Infrastructure",
+    "integrationMode": "adapter",
+    "composeProfile": "it-ops",
+    "defaultPort": 8080,
+    "healthPath": "/health",
+    "capabilities": ["mesh-vpn", "wireguard"],
+    "description": "Self-hosted Tailscale control server for private mesh VPN"
+  },
+  "bitchat": {
+    "name": "BitChat (Apple)",
+    "category": "Comms & Hardware",
+    "integrationMode": "native",
+    "composeProfile": "comms",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["ble-mesh", "offline-chat", "ios-macos"],
+    "description": "Decentralized Bluetooth LE mesh messaging for iOS/macOS"
+  },
+  "bitchat-android": {
+    "name": "BitChat (Android)",
+    "category": "Comms & Hardware",
+    "integrationMode": "native",
+    "composeProfile": "comms",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["ble-mesh", "offline-chat", "android"],
+    "description": "Decentralized Bluetooth LE mesh messaging for Android"
+  },
+  "dolphy": {
+    "name": "Dolphy App",
+    "category": "Comms & Hardware",
+    "integrationMode": "native",
+    "composeProfile": "comms",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["rf", "nfc", "hardware-lab"],
+    "description": "Android hardware, RF, and wireless security lab"
+  },
+  "mattermost": {
+    "name": "Mattermost",
+    "category": "Comms & Hardware",
+    "integrationMode": "adapter",
+    "composeProfile": "comms",
+    "defaultPort": 8065,
+    "healthPath": "/api/v4/system/ping",
+    "capabilities": ["team-chat", "ops-channels"],
+    "description": "Secure self-hosted team collaboration and DevSecOps chat"
+  },
+  "zulip": {
+    "name": "Zulip",
+    "category": "Comms & Hardware",
+    "integrationMode": "adapter",
+    "composeProfile": "comms",
+    "defaultPort": 8066,
+    "healthPath": "/api/v1/server_settings",
+    "capabilities": ["threaded-chat"],
+    "description": "Organized threaded team chat"
+  },
+  "synapse": {
+    "name": "Matrix Synapse",
+    "category": "Comms & Hardware",
+    "integrationMode": "adapter",
+    "composeProfile": "comms",
+    "defaultPort": 8008,
+    "healthPath": "/_matrix/client/versions",
+    "capabilities": ["matrix", "e2ee-chat"],
+    "description": "Federated Matrix homeserver for E2EE messaging"
+  },
+  "element-android": {
+    "name": "Element Android",
+    "category": "Comms & Hardware",
+    "integrationMode": "native",
+    "composeProfile": "comms",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["matrix-client", "android"],
+    "description": "Matrix E2EE messaging client reference for Android"
+  },
+  "element-x-ios": {
+    "name": "Element X iOS",
+    "category": "Comms & Hardware",
+    "integrationMode": "native",
+    "composeProfile": "comms",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["matrix-client", "ios"],
+    "description": "Next-gen Matrix client reference for iOS"
+  },
+  "nextcloud-spreed": {
+    "name": "Nextcloud Talk",
+    "category": "Comms & Hardware",
+    "integrationMode": "adapter",
+    "composeProfile": "comms",
+    "defaultPort": 8080,
+    "healthPath": "/status.php",
+    "capabilities": ["webrtc", "video-calls"],
+    "description": "Self-hosted audio/video conferencing and chat"
+  },
+  "rocketchat": {
+    "name": "Rocket.Chat",
+    "category": "Comms & Hardware",
+    "integrationMode": "adapter",
+    "composeProfile": "comms",
+    "defaultPort": 3003,
+    "healthPath": "/api/info",
+    "capabilities": ["team-chat"],
+    "description": "Omnichannel team communication server"
+  },
+  "project-nomad": {
+    "name": "Project NOMAD",
+    "category": "Knowledge & Docs",
+    "integrationMode": "consolidated",
+    "composeProfile": "knowledge",
+    "defaultPort": 8092,
+    "healthPath": "/",
+    "capabilities": ["offline-knowledge", "survival-docs"],
+    "description": "Offline-first knowledge & reference library"
+  },
+  "bookstack": {
+    "name": "BookStack",
+    "category": "Knowledge & Docs",
+    "integrationMode": "adapter",
+    "composeProfile": "knowledge",
+    "defaultPort": 6875,
+    "healthPath": "/status",
+    "capabilities": ["wiki", "books"],
+    "description": "Structured wiki organized by books, chapters, and pages"
+  },
+  "wikijs": {
+    "name": "Wiki.js",
+    "category": "Knowledge & Docs",
+    "integrationMode": "adapter",
+    "composeProfile": "knowledge",
+    "defaultPort": 3004,
+    "healthPath": "/healthz",
+    "capabilities": ["markdown-wiki"],
+    "description": "Modern Markdown-based wiki engine"
+  },
+  "docmost": {
+    "name": "Docmost",
+    "category": "Knowledge & Docs",
+    "integrationMode": "adapter",
+    "composeProfile": "knowledge",
+    "defaultPort": 3005,
+    "healthPath": "/api/health",
+    "capabilities": ["collaborative-docs"],
+    "description": "Open-source collaborative documentation workspace"
+  },
+  "nextcloud": {
+    "name": "Nextcloud",
+    "category": "Knowledge & Docs",
+    "integrationMode": "adapter",
+    "composeProfile": "knowledge",
+    "defaultPort": 8093,
+    "healthPath": "/status.php",
+    "capabilities": ["files", "webdav", "sync"],
+    "description": "Self-hosted cloud storage, WebDAV, and collaboration"
+  },
+  "appflowy": {
+    "name": "AppFlowy",
+    "category": "Knowledge & Docs",
+    "integrationMode": "native",
+    "composeProfile": "knowledge",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["local-first-docs", "databases"],
+    "description": "Local-first AI workspace for notes and databases"
+  },
+  "affine": {
+    "name": "AFFiNE",
+    "category": "Knowledge & Docs",
+    "integrationMode": "adapter",
+    "composeProfile": "knowledge",
+    "defaultPort": 3010,
+    "healthPath": "/api/health",
+    "capabilities": ["docs", "whiteboard", "canvas"],
+    "description": "Unified docs, knowledge base, and edgeless whiteboards"
+  },
+  "drawio-desktop": {
+    "name": "draw.io Studio",
+    "category": "Knowledge & Docs",
+    "integrationMode": "consolidated",
+    "composeProfile": "knowledge",
+    "defaultPort": 8094,
+    "healthPath": "/",
+    "capabilities": ["diagrams", "architecture", "network-maps"],
+    "description": "Network topology, architecture, and flowchart diagramming"
+  },
+  "cryptomator": {
+    "name": "Cryptomator",
+    "category": "Privacy & Crypto",
+    "integrationMode": "native",
+    "composeProfile": "vault",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["file-encryption", "client-crypto"],
+    "description": "Client-side transparent file & folder encryption"
+  },
+  "veracrypt": {
+    "name": "VeraCrypt",
+    "category": "Privacy & Crypto",
+    "integrationMode": "native",
+    "composeProfile": "vault",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["disk-encryption"],
+    "description": "Full-disk and container volume encryption"
+  },
+  "age": {
+    "name": "age",
+    "category": "Privacy & Crypto",
+    "integrationMode": "consolidated",
+    "composeProfile": "core",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["file-encryption", "modern-crypto"],
+    "description": "Simple, modern, and secure file encryption tool"
+  },
+  "openssl": {
+    "name": "OpenSSL",
+    "category": "Privacy & Crypto",
+    "integrationMode": "consolidated",
+    "composeProfile": "core",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["tls", "pki", "x509"],
+    "description": "TLS/SSL, X.509 certificate, and cryptographic inspection"
+  },
+  "it-tools": {
+    "name": "IT-Tools",
+    "category": "Developer & AI",
+    "integrationMode": "consolidated",
+    "composeProfile": "core",
+    "defaultPort": 8095,
+    "healthPath": "/",
+    "capabilities": ["dev-utils", "encoders", "calculators"],
+    "description": "Built-in offline developer & IT utility suite"
+  },
+  "appwrite": {
+    "name": "Appwrite",
+    "category": "Developer & AI",
+    "integrationMode": "adapter",
+    "composeProfile": "ai",
+    "defaultPort": 8096,
+    "healthPath": "/v1/health",
+    "capabilities": ["baas", "functions", "storage"],
+    "description": "Self-hosted Backend-as-a-Service for custom apps"
+  },
+  "ollama": {
+    "name": "Ollama",
+    "category": "Developer & AI",
+    "integrationMode": "adapter",
+    "composeProfile": "ai",
+    "defaultPort": 11434,
+    "healthPath": "/api/tags",
+    "capabilities": ["local-llm", "ai-inference"],
+    "description": "Local large language model inference server"
+  },
+  "qdrant": {
+    "name": "Qdrant",
+    "category": "Developer & AI",
+    "integrationMode": "adapter",
+    "composeProfile": "ai",
+    "defaultPort": 6333,
+    "healthPath": "/healthz",
+    "capabilities": ["vector-db", "rag"],
+    "description": "High-performance vector database for AI RAG workflows"
+  }
+}

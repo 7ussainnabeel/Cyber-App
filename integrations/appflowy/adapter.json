@@ -1,0 +1,12 @@
+{
+  "id": "appflowy",
+  "name": "AppFlowy",
+  "domainModule": "knowledge-docs",
+  "integrationMode": "native",
+  "composeProfile": "knowledge",
+  "endpointUrl": null,
+  "healthPath": null,
+  "upstreamPath": "repositories/upstream/appflowy",
+  "upstreamUrl": "https://github.com/AppFlowy-IO/AppFlowy.git",
+  "commit": "8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93"
+}

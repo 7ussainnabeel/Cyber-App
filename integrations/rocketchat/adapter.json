@@ -1,0 +1,12 @@
+{
+  "id": "rocketchat",
+  "name": "Rocket.Chat",
+  "domainModule": "comms-hardware",
+  "integrationMode": "adapter",
+  "composeProfile": "comms",
+  "endpointUrl": "http://localhost:3003",
+  "healthPath": "/api/info",
+  "upstreamPath": "repositories/upstream/rocketchat",
+  "upstreamUrl": "https://github.com/RocketChat/Rocket.Chat.git",
+  "commit": "d97d125a29c4e8e979b9346ef95dbd73af66a883"
+}

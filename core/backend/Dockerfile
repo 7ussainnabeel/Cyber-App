@@ -1,6 +1,6 @@
 FROM node:20-alpine
 
-WORKDIR /app
+WORKDIR /workspace/core/backend
 COPY package.json ./
 RUN npm install --omit=dev
 

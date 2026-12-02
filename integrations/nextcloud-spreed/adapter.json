@@ -1,0 +1,12 @@
+{
+  "id": "nextcloud-spreed",
+  "name": "Nextcloud Talk",
+  "domainModule": "comms-hardware",
+  "integrationMode": "adapter",
+  "composeProfile": "comms",
+  "endpointUrl": "http://localhost:8080",
+  "healthPath": "/status.php",
+  "upstreamPath": "repositories/upstream/nextcloud-spreed",
+  "upstreamUrl": "https://github.com/nextcloud/spreed.git",
+  "commit": "7926380592a512e9ee8ffcb90cafdde4d162e831"
+}

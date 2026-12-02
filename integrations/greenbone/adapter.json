@@ -1,0 +1,12 @@
+{
+  "id": "greenbone",
+  "name": "Greenbone / OpenVAS",
+  "domainModule": "cybersecurity",
+  "integrationMode": "adapter",
+  "composeProfile": "security",
+  "endpointUrl": "http://localhost:9392",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/greenbone",
+  "upstreamUrl": "https://github.com/greenbone/gvmd.git",
+  "commit": "640de2feb66eaf19a1608a30ea88817c831b42a6"
+}

@@ -64,6 +64,12 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
     ports:
       - "${CORE_API_PORT:-3000}:3000"
+    volumes:
+      - ../../apps/web:/workspace/apps/web:ro
+      - ../../core/registry:/workspace/core/registry:ro
+      - ../../core/configuration:/workspace/core/configuration:ro
+      - ../../deployment/manifests:/workspace/deployment/manifests:ro
+      - ../../repositories/upstream:/workspace/repositories/upstream:ro
     deploy:
       resources:
         limits:

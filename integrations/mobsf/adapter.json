@@ -1,0 +1,12 @@
+{
+  "id": "mobsf",
+  "name": "MobSF",
+  "domainModule": "cybersecurity",
+  "integrationMode": "adapter",
+  "composeProfile": "security",
+  "endpointUrl": "http://localhost:8000",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/mobsf",
+  "upstreamUrl": "https://github.com/MobSF/Mobile-Security-Framework-MobSF.git",
+  "commit": "fa87c37892b264cf76bed8c358cc2d5d5323c8c2"
+}

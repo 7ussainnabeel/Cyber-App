@@ -1,0 +1,12 @@
+{
+  "id": "drawio-desktop",
+  "name": "draw.io Studio",
+  "domainModule": "knowledge-docs",
+  "integrationMode": "consolidated",
+  "composeProfile": "knowledge",
+  "endpointUrl": "http://localhost:8094",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/drawio-desktop",
+  "upstreamUrl": "https://github.com/jgraph/drawio-desktop.git",
+  "commit": "5e8406789216bed8f043bc503f4927b4034d7a71"
+}

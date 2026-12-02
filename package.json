@@ -1,0 +1,17 @@
+{
+  "name": "unified-cyber-it-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "All-in-One Unified Cybersecurity, Infrastructure, IT Management, Developer, and Knowledge Ecosystem combining 61+ repositories",
+  "type": "module",
+  "workspaces": [
+    "core/backend"
+  ],
+  "scripts": {
+    "start": "node core/backend/src/server.js",
+    "standalone": "UNIFIED_STANDALONE=true node core/backend/src/server.js",
+    "test": "node --test core/backend/test/*.test.js",
+    "consolidate": "node scripts/consolidate-repos.mjs",
+    "doctor": "./unified-platform.sh doctor"
+  }
+}

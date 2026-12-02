@@ -1,0 +1,12 @@
+{
+  "id": "openproject",
+  "name": "OpenProject",
+  "domainModule": "project-mgmt",
+  "integrationMode": "adapter",
+  "composeProfile": "it-ops",
+  "endpointUrl": "http://localhost:8081",
+  "healthPath": "/health_checks/default",
+  "upstreamPath": "repositories/upstream/openproject",
+  "upstreamUrl": "https://github.com/opf/openproject.git",
+  "commit": "86766d680099b88a4fd34e4beddb042650d43c51"
+}

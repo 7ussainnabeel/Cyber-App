@@ -1,0 +1,28 @@
+services:
+  drawio:
+    image: jgraph/drawio:latest
+    container_name: unified-know-drawio
+    restart: unless-stopped
+    ports:
+      - "${DRAWIO_PORT:-8094}:8080"
+    networks:
+      - unified_core_net
+
+  wikijs:
+    image: ghcr.io/requarks/wiki:2
+    container_name: unified-know-wikijs
+    restart: unless-stopped
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER:-unified_admin}
+      DB_PASS: ${POSTGRES_PASSWORD}
+      DB_NAME: ${POSTGRES_DB:-unified_core}
+    ports:
+      - "${WIKIJS_PORT:-3004}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - unified_core_net

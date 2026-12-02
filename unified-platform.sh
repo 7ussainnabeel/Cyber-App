@@ -132,20 +132,57 @@ cmd_doctor() {
   echo "Branding File : $([[ -f "$BRANDING_FILE" ]] && echo "present" || echo "missing")"
 }
 
+compose_args() {
+  local profile="${PROFILE:-core}"
+  local args=("-f" "$CORE_COMPOSE")
+  if [[ "$profile" == "all" ]]; then
+    for p in ai vault security it-ops knowledge comms; do
+      local f="${COMPOSE_DIR}/docker-compose.${p}.yml"
+      [[ -f "$f" ]] && args+=("-f" "$f")
+    done
+  elif [[ "$profile" != "core" ]]; then
+    local f="${COMPOSE_DIR}/docker-compose.${profile}.yml"
+    if [[ ! -f "$f" ]]; then
+      log_error "Unknown profile: $profile"
+      exit 1
+    fi
+    args+=("-f" "$f")
+  fi
+  args+=("--env-file" "$ENV_FILE")
+  printf '%s\n' "${args[@]}"
+}
+
+run_compose() {
+  local args=()
+  while IFS= read -r line; do
+    args+=("$line")
+  done < <(compose_args)
+  $COMPOSE_CMD "${args[@]}" "$@"
+}
+
 cmd_install() {
   detect_os
   detect_resources
   require_compose
   ensure_env
-  log_info "Starting core profile..."
-  $COMPOSE_CMD -f "$CORE_COMPOSE" --env-file "$ENV_FILE" up -d
-  log_info "Core platform installed and started."
+  log_info "Starting profile: ${PROFILE:-core}..."
+  run_compose up -d --build
+  log_info "Platform (${PROFILE:-core}) installed and started."
 }
 
 cmd_start() {
   require_compose
   ensure_env
-  $COMPOSE_CMD -f "$CORE_COMPOSE" --env-file "$ENV_FILE" up -d
+  run_compose up -d
+}
+
+cmd_standalone() {
+  if ! command -v node >/dev/null 2>&1; then
+    log_error "Node.js is required for standalone mode."
+    exit 1
+  fi
+  log_info "Starting Unified Platform in standalone mode (http://localhost:${PORT:-3000})..."
+  UNIFIED_STANDALONE=true exec node "${SCRIPT_DIR}/core/backend/src/server.js"
 }
 
 cmd_stop() {
@@ -250,24 +287,39 @@ interactive_menu() {
 }
 
 main() {
-  local cmd="${1:-menu}"
-  shift || true
+  PROFILE="core"
+  local positional=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --profile)
+        PROFILE="${2:-core}"
+        shift 2
+        ;;
+      *)
+        positional+=("$1")
+        shift
+        ;;
+    esac
+  done
+  local cmd="${positional[0]:-menu}"
+  local rest=("${positional[@]:1}")
   case "$cmd" in
-    doctor)    cmd_doctor ;;
-    install)   cmd_install ;;
-    start)     cmd_start ;;
-    stop)      cmd_stop ;;
-    restart)   cmd_restart ;;
-    status)    cmd_status ;;
-    logs)      cmd_logs ;;
-    update)    cmd_update ;;
-    backup)    cmd_backup ;;
-    restore)   cmd_restore "$@" ;;
-    uninstall) cmd_uninstall ;;
-    menu)      interactive_menu ;;
+    doctor)     cmd_doctor ;;
+    install)    cmd_install ;;
+    start)      cmd_start ;;
+    standalone) cmd_standalone ;;
+    stop)       cmd_stop ;;
+    restart)    cmd_restart ;;
+    status)     cmd_status ;;
+    logs)       cmd_logs ;;
+    update)     cmd_update ;;
+    backup)     cmd_backup ;;
+    restore)    cmd_restore "${rest[@]}" ;;
+    uninstall)  cmd_uninstall ;;
+    menu)       interactive_menu ;;
     *)
       log_error "Unknown command: $cmd"
-      echo "Usage: $0 {install|start|stop|restart|status|logs|update|backup|restore|uninstall|doctor|menu}"
+      echo "Usage: $0 [--profile core|ai|vault|security|it-ops|knowledge|comms|all] {install|start|standalone|stop|restart|status|logs|update|backup|restore|uninstall|doctor|menu}"
       exit 1
       ;;
   esac

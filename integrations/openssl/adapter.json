@@ -1,0 +1,12 @@
+{
+  "id": "openssl",
+  "name": "OpenSSL",
+  "domainModule": "privacy-crypto",
+  "integrationMode": "consolidated",
+  "composeProfile": "core",
+  "endpointUrl": null,
+  "healthPath": null,
+  "upstreamPath": "repositories/upstream/openssl",
+  "upstreamUrl": "https://github.com/openssl/openssl.git",
+  "commit": "2c112b259312115ff6a880cf6a3cf47acc7f8b8d"
+}

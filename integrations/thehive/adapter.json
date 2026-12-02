@@ -1,0 +1,12 @@
+{
+  "id": "thehive",
+  "name": "TheHive",
+  "domainModule": "cybersecurity",
+  "integrationMode": "adapter",
+  "composeProfile": "security",
+  "endpointUrl": "http://localhost:9000",
+  "healthPath": "/api/status",
+  "upstreamPath": "repositories/upstream/thehive",
+  "upstreamUrl": "https://github.com/TheHive-Project/TheHive.git",
+  "commit": "d390a0316ccd7780df6a49eccc773e5c28b43cc2"
+}

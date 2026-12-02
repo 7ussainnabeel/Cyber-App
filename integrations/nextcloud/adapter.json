@@ -1,0 +1,12 @@
+{
+  "id": "nextcloud",
+  "name": "Nextcloud",
+  "domainModule": "knowledge-docs",
+  "integrationMode": "adapter",
+  "composeProfile": "knowledge",
+  "endpointUrl": "http://localhost:8093",
+  "healthPath": "/status.php",
+  "upstreamPath": "repositories/upstream/nextcloud",
+  "upstreamUrl": "https://github.com/nextcloud/server.git",
+  "commit": "f6c9787ceb7521cf2c9cbe6c53733adb0871030a"
+}

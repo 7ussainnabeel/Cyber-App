@@ -1,0 +1,37 @@
+services:
+  trivy:
+    image: aquasec/trivy:latest
+    container_name: unified-sec-trivy
+    restart: unless-stopped
+    command: ["server", "--listen", "0.0.0.0:4954"]
+    ports:
+      - "${TRIVY_PORT:-4954}:4954"
+    volumes:
+      - unified_trivy_cache:/root/.cache/trivy
+    networks:
+      - unified_core_net
+
+  mobsf:
+    image: opensecurity/mobile-security-framework-mobsf:latest
+    container_name: unified-sec-mobsf
+    restart: unless-stopped
+    ports:
+      - "${MOBSF_PORT:-8000}:8000"
+    volumes:
+      - unified_mobsf_data:/home/mobsf/.MobSF
+    networks:
+      - unified_core_net
+
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    container_name: unified-sec-zap
+    restart: unless-stopped
+    command: ["zap.sh", "-daemon", "-host", "0.0.0.0", "-port", "8080", "-config", "api.addrs.addr.name=.*", "-config", "api.addrs.addr.regex=true", "-config", "api.disablekey=true"]
+    ports:
+      - "${ZAP_PORT:-8080}:8080"
+    networks:
+      - unified_core_net
+
+volumes:
+  unified_trivy_cache:
+  unified_mobsf_data:

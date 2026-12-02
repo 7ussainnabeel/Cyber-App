@@ -1,0 +1,12 @@
+{
+  "id": "headscale",
+  "name": "Headscale",
+  "domainModule": "it-infrastructure",
+  "integrationMode": "adapter",
+  "composeProfile": "it-ops",
+  "endpointUrl": "http://localhost:8080",
+  "healthPath": "/health",
+  "upstreamPath": "repositories/upstream/headscale",
+  "upstreamUrl": "https://github.com/juanfont/headscale.git",
+  "commit": "00822e6361eb65d14ed0d24521693bb46dcfe985"
+}

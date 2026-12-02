@@ -1,0 +1,12 @@
+{
+  "id": "suricata",
+  "name": "Suricata",
+  "domainModule": "cybersecurity",
+  "integrationMode": "adapter",
+  "composeProfile": "security",
+  "endpointUrl": "http://localhost:9200",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/suricata",
+  "upstreamUrl": "https://github.com/OISF/suricata.git",
+  "commit": "29088cfc868cd5481ab3b908aa6a3239118dd8a5"
+}

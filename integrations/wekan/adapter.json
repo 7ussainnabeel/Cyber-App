@@ -1,0 +1,12 @@
+{
+  "id": "wekan",
+  "name": "WeKan",
+  "domainModule": "project-mgmt",
+  "integrationMode": "adapter",
+  "composeProfile": "it-ops",
+  "endpointUrl": "http://localhost:8085",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/wekan",
+  "upstreamUrl": "https://github.com/wekan/wekan.git",
+  "commit": "e23026513a0db2968589dcef878f06227c170d52"
+}

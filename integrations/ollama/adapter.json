@@ -1,0 +1,12 @@
+{
+  "id": "ollama",
+  "name": "Ollama",
+  "domainModule": "developer-ai",
+  "integrationMode": "adapter",
+  "composeProfile": "ai",
+  "endpointUrl": "http://localhost:11434",
+  "healthPath": "/api/tags",
+  "upstreamPath": "repositories/upstream/ollama",
+  "upstreamUrl": "https://github.com/ollama/ollama.git",
+  "commit": "05414188a752f26d61d5303fce5846fcdd4bc894"
+}

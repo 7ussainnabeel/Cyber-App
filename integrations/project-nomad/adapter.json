@@ -1,0 +1,12 @@
+{
+  "id": "project-nomad",
+  "name": "Project NOMAD",
+  "domainModule": "knowledge-docs",
+  "integrationMode": "consolidated",
+  "composeProfile": "knowledge",
+  "endpointUrl": "http://localhost:8092",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/project-nomad",
+  "upstreamUrl": "https://github.com/Crosstalk-Solutions/project-nomad.git",
+  "commit": "8dcb8ea2f05e7edda7292b15d565b77f6b9b14ad"
+}
