@@ -1,0 +1,12 @@
+{
+  "id": "keycloak",
+  "name": "Keycloak",
+  "domainModule": "identity-vault",
+  "integrationMode": "adapter",
+  "composeProfile": "identity",
+  "endpointUrl": "http://localhost:8180",
+  "healthPath": "/health/ready",
+  "upstreamPath": "repositories/upstream/keycloak",
+  "upstreamUrl": "https://github.com/keycloak/keycloak.git",
+  "commit": "bf0402d1942f5f54bd3689bd3b7c532d972fe07f"
+}

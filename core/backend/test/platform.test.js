@@ -8,9 +8,11 @@ import {
   generateKeyPair,
   generateTotp,
   isValidScanTarget,
+  parseCurlCommand,
   parseNdefPayload,
   scanLocalSbomAndMobile,
   scanSecrets,
+  verifyNfcReadback,
 } from '../src/adapters.js';
 import { createStore } from '../src/store.js';
 import { createAppServer } from '../src/server.js';
@@ -28,14 +30,16 @@ test('auth: password hash and JWT roundtrip', () => {
   assert.equal(verifyToken(`${token}x`, secret), null);
 });
 
-test('registry: combines all 61 upstream repositories', () => {
+test('registry: combines all 73 upstream repositories', () => {
   const items = getCombinedCatalog();
   const summary = getCatalogSummary(items);
-  assert.ok(items.length >= 61, `Expected >= 61 repositories, got ${items.length}`);
-  assert.equal(summary.presentOnDisk, 61);
+  assert.ok(items.length >= 73, `Expected >= 73 repositories, got ${items.length}`);
+  assert.equal(summary.presentOnDisk, 73);
   assert.ok(items.some((i) => i.id === 'wazuh' && i.category === 'Cybersecurity'));
   assert.ok(items.some((i) => i.id === 'vaultwarden' && i.composeProfile === 'vault'));
   assert.ok(items.some((i) => i.id === 'ollama' && i.composeProfile === 'ai'));
+  assert.ok(items.some((i) => i.id === 'authentik' && i.category === 'Identity & Vault'));
+  assert.ok(items.some((i) => i.id === 'kiwix' && i.category === 'Knowledge & Docs'));
 });
 
 test('adapters: TOTP, Gitleaks, age crypto, keygen, NDEF, and SBOM', () => {
@@ -60,6 +64,17 @@ test('adapters: TOTP, Gitleaks, age crypto, keygen, NDEF, and SBOM', () => {
 
   const sbom = scanLocalSbomAndMobile();
   assert.ok(sbom.packages.some((p) => p.name === 'pg'));
+
+  const parsedCurl = parseCurlCommand('curl -X POST -H "Content-Type: application/json" -d \'{"a":1}\' https://example.com/api');
+  assert.equal(parsedCurl.method, 'POST');
+  assert.equal(parsedCurl.url, 'https://example.com/api');
+  assert.equal(parsedCurl.headers['Content-Type'], 'application/json');
+  assert.equal(parsedCurl.body, '{"a":1}');
+
+  const nfcOk = verifyNfcReadback('https://unified.local/a', 'https://unified.local/a');
+  assert.equal(nfcOk.verified, true);
+  const nfcBad = verifyNfcReadback('https://unified.local/a', 'javascript:alert(1)');
+  assert.equal(nfcBad.verified, false);
 });
 
 test('server: full API integration in standalone mode', async () => {
@@ -82,12 +97,12 @@ test('server: full API integration in standalone mode', async () => {
 
     // Public catalog & consolidated modules
     const repoRes = await fetch(`${base}/api/v1/repositories`).then((r) => r.json());
-    assert.ok(repoRes.items.length >= 61);
+    assert.ok(repoRes.items.length >= 73);
 
     const modRes = await fetch(`${base}/api/v1/modules`).then((r) => r.json());
     assert.equal(modRes.count, 8);
     const totalInModules = modRes.items.reduce((sum, m) => sum + m.repositoryCount, 0);
-    assert.equal(totalInModules, 61);
+    assert.equal(totalInModules, 73);
 
     // Protected route requires auth
     const unauth = await fetch(`${base}/api/v1/assets`);
@@ -292,6 +307,57 @@ test('server: full API integration in standalone mode', async () => {
     }).then((r) => r.json());
     assert.equal(aiRes.connected, true);
     assert.ok(aiRes.reply.includes('CrossModule Node'));
+
+    // API Studio: cURL import + execute with assertions
+    const curlParsed = await fetch(`${base}/api/v1/api-studio/import-curl`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ curl: `curl -X GET ${base}/health` }),
+    }).then((r) => r.json());
+    assert.equal(curlParsed.method, 'GET');
+
+    const apiExec = await fetch(`${base}/api/v1/api-studio/execute`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        method: 'GET',
+        url: `${base}/health`,
+        assertions: [{ type: 'status_equals', expected: 200 }, { type: 'body_contains', expected: 'ok' }],
+      }),
+    }).then((r) => r.json());
+    assert.equal(apiExec.status, 200);
+    assert.equal(apiExec.assertions.every((a) => a.pass), true);
+
+    // NFC Lab: safe profile creation + unsafe payload rejection + readback verify
+    const unsafeNfc = await fetch(`${base}/api/v1/hardware/nfc-profiles`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ name: 'Bad Tag', recordType: 'uri', payload: 'javascript:alert(1)' }),
+    });
+    assert.equal(unsafeNfc.status, 400);
+
+    const safeNfc = await fetch(`${base}/api/v1/hardware/nfc-profiles`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ name: 'Rack 1 Tag', recordType: 'uri', payload: 'https://unified.local/racks/1' }),
+    });
+    assert.equal(safeNfc.status, 201);
+
+    const verifyNfc = await fetch(`${base}/api/v1/hardware/nfc-verify`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ expectedPayload: 'https://unified.local/racks/1', actualPayload: 'https://unified.local/racks/1' }),
+    }).then((r) => r.json());
+    assert.equal(verifyNfc.verified, true);
+
+    // Admin Settings: first registered user is super_admin
+    const adminPut = await fetch(`${base}/api/v1/admin/settings`, {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({ aiRoutingPolicy: 'local_only', retentionDays: 180 }),
+    }).then((r) => r.json());
+    assert.equal(adminPut.settings.aiRoutingPolicy, 'local_only');
+    assert.equal(adminPut.settings.retentionDays, 180);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

@@ -1,0 +1,12 @@
+{
+  "id": "bitwarden-clients",
+  "name": "Bitwarden Clients",
+  "domainModule": "identity-vault",
+  "integrationMode": "reference",
+  "composeProfile": "vault",
+  "endpointUrl": null,
+  "healthPath": null,
+  "upstreamPath": "repositories/upstream/bitwarden-clients",
+  "upstreamUrl": "https://github.com/bitwarden/clients.git",
+  "commit": "e1477f90de66d3037deb92521edfe2cc922c29d9"
+}

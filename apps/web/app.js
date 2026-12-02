@@ -21,6 +21,22 @@ const VIEW_META = {
   ai: ['AI Lab (Ollama + Qdrant RAG)', 'Local LLM inference enriched with Unified Knowledge & Security context'],
 };
 
+const CATEGORY_TO_VIEW = {
+  'Cybersecurity': 'security',
+  'Identity & Vault': 'vault',
+  'Privacy & Crypto': 'vault',
+  'Project & IT Mgmt': 'projects',
+  'IT & Infrastructure': 'operations',
+  'Comms & Hardware': 'comms',
+  'Knowledge & Docs': 'knowledge',
+};
+
+function getTargetViewForRepo(r) {
+  if (r.id === 'ollama' || r.id === 'qdrant') return 'ai';
+  if (r.id === 'it-tools' || r.id === 'appwrite') return 'devtools';
+  return CATEGORY_TO_VIEW[r.category] || 'overview';
+}
+
 function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -134,12 +150,21 @@ async function renderOverview(el) {
 
     <div class="grid-2">
       <div class="card">
-        <h3>Unified Domain Breakdown</h3>
+        <h3>Unified Domain Breakdown &amp; Live Functions</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Domain Category</th><th>Repositories</th></tr></thead>
+            <thead><tr><th>Domain Category</th><th>Repos</th><th>Active In-App Functions</th><th>Open</th></tr></thead>
             <tbody>
-              ${categories.map(([cat, count]) => `<tr><td>${esc(cat)}</td><td><span class="badge badge-teal">${esc(count)}</span></td></tr>`).join('')}
+              ${categories.map(([cat, count]) => {
+                const targetView = CATEGORY_TO_VIEW[cat] || 'devtools';
+                const sampleCaps = [...new Set(state.repos.filter((r) => r.category === cat).flatMap((r) => r.capabilities || []))].slice(0, 4);
+                return `<tr>
+                  <td><strong>${esc(cat)}</strong></td>
+                  <td><span class="badge badge-teal">${esc(count)}</span></td>
+                  <td>${sampleCaps.map((c) => `<span class="badge badge-blue" style="margin:2px;">${esc(c)}</span>`).join('')}</td>
+                  <td><button class="btn btn-sm btn-primary jump-view-btn" data-view="${esc(targetView)}">Open</button></td>
+                </tr>`;
+              }).join('')}
             </tbody>
           </table>
         </div>
@@ -174,6 +199,10 @@ async function renderOverview(el) {
       </div>
     </div>
   `;
+
+  el.querySelectorAll('.jump-view-btn').forEach((btn) => {
+    btn.onclick = () => setView(btn.dataset.view);
+  });
 }
 
 function renderRepositories(el) {
@@ -208,25 +237,29 @@ function renderRepositories(el) {
     <div class="card table-wrap">
       <table>
         <thead>
-          <tr><th>Service</th><th>Category</th><th>Mode</th><th>Profile</th><th>Commit</th><th>Disk</th><th>Status</th></tr>
+          <tr><th>Repository</th><th>Functions / Capabilities</th><th>Category</th><th>Commit</th><th>In-App Tool</th></tr>
         </thead>
         <tbody>
-          ${filtered.map((r) => `
+          ${filtered.map((r) => {
+            const targetView = getTargetViewForRepo(r);
+            return `
             <tr>
               <td>
                 <strong>${esc(r.name)}</strong>
                 <div class="muted">${esc(r.description)}</div>
               </td>
+              <td>${(r.capabilities || []).map((c) => `<span class="badge badge-blue" style="margin:2px;">${esc(c)}</span>`).join('') || '<span class="muted">—</span>'}</td>
               <td>${esc(r.category)}</td>
-              <td><span class="badge badge-blue">${esc(r.integrationMode)}</span></td>
-              <td class="mono">${esc(r.composeProfile)}</td>
               <td class="mono">${esc(r.describe || r.commit?.slice(0, 7) || '—')}</td>
-              <td>${r.presentOnDisk ? '<span class="badge badge-green">cloned</span>' : '<span class="badge badge-amber">missing</span>'}</td>
               <td>
-                <button class="btn btn-sm probe-btn" data-id="${esc(r.id)}">Probe</button>
-                <span id="probe-${esc(r.id)}" class="muted" style="margin-inline-start:6px;"></span>
+                <div class="toolbar">
+                  <button class="btn btn-sm btn-primary open-tool-btn" data-view="${esc(targetView)}">Open Tool &rarr;</button>
+                  <button class="btn btn-sm probe-btn" data-id="${esc(r.id)}">Probe</button>
+                  <span id="probe-${esc(r.id)}" class="muted"></span>
+                </div>
               </td>
-            </tr>`).join('')}
+            </tr>`;
+          }).join('')}
         </tbody>
       </table>
     </div>
@@ -235,6 +268,9 @@ function renderRepositories(el) {
   document.getElementById('repo-search').addEventListener('input', (e) => { state.repoFilter.q = e.target.value; renderRepositories(el); });
   document.getElementById('repo-cat').addEventListener('change', (e) => { state.repoFilter.category = e.target.value; renderRepositories(el); });
   document.getElementById('repo-prof').addEventListener('change', (e) => { state.repoFilter.profile = e.target.value; renderRepositories(el); });
+  el.querySelectorAll('.open-tool-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setView(btn.dataset.view));
+  });
   el.querySelectorAll('.probe-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const id = btn.dataset.id;

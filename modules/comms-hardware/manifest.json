@@ -1,6 +1,6 @@
 {
   "module": "comms-hardware",
-  "repositoryCount": 10,
+  "repositoryCount": 12,
   "repositories": [
     {
       "id": "bitchat",
@@ -84,6 +84,19 @@
       "licenseFile": "LICENSE.txt"
     },
     {
+      "id": "mattermost-mobile",
+      "name": "Mattermost Mobile",
+      "integrationMode": "reference",
+      "composeProfile": "comms",
+      "capabilities": [
+        "mobile-chat",
+        "push-notifications"
+      ],
+      "upstreamPath": "repositories/upstream/mattermost-mobile",
+      "commit": "a80a25f858f44a32acda48cb12d286d377c6c54e",
+      "licenseFile": "LICENSE.txt"
+    },
+    {
       "id": "nextcloud-spreed",
       "name": "Nextcloud Talk",
       "integrationMode": "adapter",
@@ -131,6 +144,19 @@
       ],
       "upstreamPath": "repositories/upstream/zulip",
       "commit": "e3f5a99c1446fa07ef1cdfff02e59c00e55f699d",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "zulip-mobile",
+      "name": "Zulip Mobile",
+      "integrationMode": "reference",
+      "composeProfile": "comms",
+      "capabilities": [
+        "mobile-chat",
+        "threaded-topics"
+      ],
+      "upstreamPath": "repositories/upstream/zulip-mobile",
+      "commit": "d7cf6da79b4b9467e240b42f24330e97390a8aff",
       "licenseFile": "LICENSE"
     }
   ]

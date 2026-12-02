@@ -4,8 +4,8 @@
 
 | Phase | Name | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | Clone and acquire | Implemented (61/62) | 61 of 62 repositories cloned into `repositories/upstream/` and recorded in [acquired-repos.tsv](file:///Users/7ussain_nabeel/Coding%20Projects/Projects/Cyber-App/deployment/manifests/acquired-repos.tsv); `freescout` failed/missing and needs retry. |
-| **Phase 2** | Repository audit | Implemented (Baseline) | Audited all 61 cloned repos in [repository-audit.md](file:///Users/7ussain_nabeel/Coding%20Projects/Projects/Cyber-App/docs/repository-audit.md) alongside license, compatibility, and resource matrices. |
+| **Phase 1** | Clone and acquire | Implemented (73/73) | All 73 repositories cloned into `repositories/upstream/` and recorded in [acquired-repos.tsv](file:///Users/7ussain_nabeel/Coding%20Projects/Projects/Cyber-App/deployment/manifests/acquired-repos.tsv), including `freescout`, `authentik`, `keycloak`, `authelia`, `kanidm`, `psono`, `bitwarden-clients`, `mattermost-mobile`, `zulip-mobile`, `kiwix`, `kolibri`, and `gnupg`. |
+| **Phase 2** | Repository audit | Implemented (73/73) | Audited all 73 cloned repos in [repository-audit.md](file:///Users/7ussain_nabeel/Coding%20Projects/Projects/Cyber-App/docs/repository-audit.md) alongside license, compatibility, and resource matrices. |
 | **Phase 3** | Database architecture | Implemented (Baseline) | Unified PostgreSQL schema [001_unified_schema.sql](file:///Users/7ussain_nabeel/Coding%20Projects/Projects/Cyber-App/core/database/migrations/001_unified_schema.sql) and mobile SQLite [unified_db.dart](file:///Users/7ussain_nabeel/Coding%20Projects/Projects/Cyber-App/apps/mobile/lib/core/database/unified_db.dart) created. |
 | **Phase 4** | Database consolidation | Planned | Pending upstream DB layer refactoring. |
 | **Phase 5** | Shared authentication | Implemented (Baseline) | PBKDF2-SHA256 + HMAC-SHA256 JWT + RBAC implemented in [auth.js](file:///Users/7ussain_nabeel/Coding%20Projects/Projects/Cyber-App/core/backend/src/auth.js) and tested (`node --test`). |

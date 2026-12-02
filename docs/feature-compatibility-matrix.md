@@ -1,12 +1,12 @@
-# Feature-Compatibility & Integration Matrix (62 Repositories)
+# Feature-Compatibility & Integration Matrix (73 Repositories)
 
 > Honest status report per **Requirement 5 (No Silent Omissions or False Completion Claims)**.
 > Reflects actual verified state in `repositories/upstream/`, `core/backend/`, `apps/web/`, `apps/mobile/`, and `infrastructure/docker/`.
 
 ## Summary
 
-- **Cloned in `repositories/upstream/`:** 61 / 62 (`freescout` failed/missing during initial clone and requires retry).
-- **Audited:** 61 / 61 cloned repositories (see [repository-audit.md](file:///Users/7ussain_nabeel/CodingProjects/Projects/Cyber-App/docs/repository-audit.md)).
+- **Cloned in `repositories/upstream/`:** 73 / 73 (all required repositories acquired, including `freescout`, `authentik`, `keycloak`, `authelia`, `kanidm`, `psono`, `bitwarden-clients`, `mattermost-mobile`, `zulip-mobile`, `kiwix`, `kolibri`, and `gnupg`).
+- **Audited:** 73 / 73 cloned repositories (see [repository-audit.md](file:///Users/7ussain_nabeel/CodingProjects/Projects/Cyber-App/docs/repository-audit.md)).
 - **Unified Application:** Single Web Command Center ([apps/web/](file:///Users/7ussain_nabeel/CodingProjects/Projects/Cyber-App/apps/web/index.html)) + Unified Core Backend ([core/backend/](file:///Users/7ussain_nabeel/CodingProjects/Projects/Cyber-App/core/backend/src/server.js)) + Flutter Mobile Shell ([apps/mobile/](file:///Users/7ussain_nabeel/CodingProjects/Projects/Cyber-App/apps/mobile/lib/main.dart)).
 - **Shared Data Model:** Cross-module linking across `assets`, `racks`, `networks`, `projects`, `work_items`, `scans`, `security_findings`, `knowledge_items`, `diagrams`, `api_requests`, `audit_logs`, and `sync_outbox`, plus Global Search (`/api/v1/search`) and Finding-to-Incident Escalation (`/api/v1/security/findings/:id/escalate`).
 
@@ -54,7 +54,12 @@
 | `pi-hole` | Yes | Yes | Built-in **DNS Lookup** (`A/AAAA/MX/TXT/NS/CNAME`) + Registry | `networks` | Tested (Node) | **Partially Working** | Full DNS sinkhole requires Pi-hole container on port 53. |
 | `headscale` | Yes | Yes | Compose (`it-ops` profile) + VLAN/IPAM view | `networks` | Compose only | **Partially Working** | Live gRPC/REST node enrollment UI pending. |
 | `orangehrm` / `frappe-hrms` | Yes (both) | Yes | Registry & user/operator model | `users`, `roles` | Registry only | **Deferred** | Full HR payroll/leave workflows deferred. |
-| `freescout` | **Missing** | No | Listed in mobile catalog | None | Not tested | **Blocked** | Git clone failed during Phase 1; retry `git clone https://github.com/freescout-helpdesk/freescout.git` needed. |
+| `freescout` | Yes | Yes | Consolidated into Service Desk (`work_items`) | `work_items`, `assets` | Registry + UI | **Partially Working** | Cloned into `repositories/upstream/freescout`; external PHP/IMAP sync adapter pending. |
+| `authentik` / `keycloak` / `authelia` / `kanidm` | Yes (all 4) | Yes | Registry, OIDC/SSO architecture selection, health probes | `users`, `roles` | Registry only | **Partially Working** | Unified core uses JWT/PBKDF2; external OIDC/SAML federation compose profiles ready for deployment. |
+| `psono` / `bitwarden-clients` | Yes (both) | Yes | Registry, license inventory, vault architecture reference | Isolated | Registry only | **Deferred** | Runtime vault uses `vaultwarden` + built-in AES-256-GCM vault. |
+| `mattermost-mobile` / `zulip-mobile` | Yes (both) | Yes | Native mobile comms reference | `messages` | Registry only | **Deferred** | Consolidated into unified Flutter mobile comms module. |
+| `kiwix` / `kolibri` | Yes (both) | Yes | Registry, offline knowledge & ZIM/learning integration | `knowledge_items` | Registry only | **Partially Working** | `kiwix-serve` / Kolibri container adapters pending full ZIM download manager. |
+| `gnupg` | Yes | Yes | Registry & OpenPGP reference alongside `age` & `openssl` | Stateless crypto | Registry only | **Deferred** | Built-in crypto uses AES-256-GCM (`age`-style) and Node `crypto` Ed25519/RSA. |
 | `mattermost` / `zulip` / `synapse` / `rocketchat` / `nextcloud-spreed` | Yes (all 5) | Yes | Unified **Team Ops Chat Channels** (`#general`, `#soc-alerts`, `#infra-ops`) + `synapse` compose | `messages` | Tested (Node) | **Partially Working** | Unified chat works in-app; upstream Matrix/Mattermost bridge adapters pending. |
 | `bitchat` / `bitchat-android` | Yes (both) | Yes | `#bitchat-mesh` queue + `/api/v1/sync/push` + mobile BLE screen | `messages`, `sync_outbox` | Tested (Node) | **Partially Working** | Native CoreBluetooth/Android BLE radio bridge requires physical device build. |
 | `element-android` / `element-x-ios` | Yes (both) | Yes | Native Matrix client reference | `messages` | Registry only | **Deferred** | Reference codebases for native mobile Matrix E2EE. |

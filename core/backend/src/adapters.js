@@ -513,3 +513,108 @@ export function synthesizeNativeAssistantReply(prompt, searchResults) {
   }
   return `Unified Assistant (Built-in RAG Synthesis) for "${prompt}":\n\n${sections.map((s) => `• ${s}`).join('\n')}`;
 }
+
+export function parseCurlCommand(curlText) {
+  const raw = String(curlText || '').trim();
+  if (!raw) throw new Error('Empty cURL command');
+
+  let method = 'GET';
+  const methodMatch = raw.match(/(?:-X|--request)\s+['"]?([A-Z]+)['"]?/i);
+  if (methodMatch) method = methodMatch[1].toUpperCase();
+
+  const headers = {};
+  const headerRegex = /(?:-H|--header)\s+['"]([^'"]+)['"]/g;
+  let hMatch;
+  while ((hMatch = headerRegex.exec(raw)) !== null) {
+    const idx = hMatch[1].indexOf(':');
+    if (idx > 0) {
+      headers[hMatch[1].slice(0, idx).trim()] = hMatch[1].slice(idx + 1).trim();
+    }
+  }
+
+  let body = '';
+  const dataMatch = raw.match(/(?:-d|--data|--data-raw|--data-binary)\s+(['"])([\s\S]*?)\1/);
+  if (dataMatch) {
+    body = dataMatch[2];
+    if (!methodMatch) method = 'POST';
+  }
+
+  const urlMatch = raw.match(/https?:\/\/[^\s'"]+/i);
+  if (!urlMatch) throw new Error('No valid http(s) URL found in cURL command');
+
+  return { method, url: urlMatch[0], headers, body };
+}
+
+export function verifyNfcReadback(expectedPayload, actualPayload) {
+  const expected = String(expectedPayload ?? '');
+  const actual = String(actualPayload ?? '');
+  const expectedParsed = parseNdefPayload(expected);
+  const actualParsed = parseNdefPayload(actual);
+  const matched = expected === actual;
+  return {
+    verified: matched && expectedParsed.safeToOpen && actualParsed.safeToOpen,
+    exactMatch: matched,
+    expectedBytes: Buffer.byteLength(expected, 'utf8'),
+    actualBytes: Buffer.byteLength(actual, 'utf8'),
+    risk: actualParsed.risk,
+    safeToOpen: actualParsed.safeToOpen,
+  };
+}
+
+export async function runApiStudioRequest({ method = 'GET', url, headers = {}, body = '', assertions = [] }) {
+  const allowedMethods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
+  const upperMethod = String(method).toUpperCase();
+  if (!allowedMethods.has(upperMethod)) {
+    throw new Error(`Unsupported HTTP method: ${upperMethod}`);
+  }
+  const parsedUrl = new URL(url);
+  if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+    throw new Error('Only http:// and https:// URLs are permitted');
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  const started = Date.now();
+  try {
+    const init = {
+      method: upperMethod,
+      headers: { ...headers },
+      signal: controller.signal,
+    };
+    if (!['GET', 'HEAD'].includes(upperMethod) && body !== undefined && body !== '') {
+      init.body = typeof body === 'string' ? body : JSON.stringify(body);
+    }
+    const res = await fetch(parsedUrl.toString(), init);
+    const text = upperMethod === 'HEAD' ? '' : await res.text();
+    const durationMs = Date.now() - started;
+    const responseHeaders = Object.fromEntries(res.headers.entries());
+
+    const assertionResults = (Array.isArray(assertions) ? assertions : []).map((rule) => {
+      if (rule.type === 'status_equals') {
+        const pass = res.status === Number(rule.expected);
+        return { ...rule, pass, actual: res.status };
+      }
+      if (rule.type === 'body_contains') {
+        const pass = text.includes(String(rule.expected ?? ''));
+        return { ...rule, pass };
+      }
+      if (rule.type === 'max_latency_ms') {
+        const pass = durationMs <= Number(rule.expected);
+        return { ...rule, pass, actual: durationMs };
+      }
+      return { ...rule, pass: false, error: 'Unknown assertion type' };
+    });
+
+    return {
+      status: res.status,
+      statusText: res.statusText,
+      durationMs,
+      sizeBytes: Buffer.byteLength(text, 'utf8'),
+      headers: responseHeaders,
+      body: text,
+      assertions: assertionResults,
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}

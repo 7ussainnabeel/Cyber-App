@@ -17,10 +17,13 @@ import {
   getHostTelemetry,
   inspectTlsCertificate,
   lookupDns,
+  parseCurlCommand,
   parseNdefPayload,
   queryAiAssistant,
+  runApiStudioRequest,
   runAuthorizedScan,
   synthesizeNativeAssistantReply,
+  verifyNfcReadback,
 } from './adapters.js';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -658,6 +661,69 @@ export function createAppServer({ store, jwtSecret = process.env.JWT_SECRET || c
 
       if (req.method === 'GET' && reqPath === '/api/v1/audit-logs') {
         return sendJson(res, 200, { items: await store.listAuditLogs(50) });
+      }
+
+      if (req.method === 'POST' && reqPath === '/api/v1/api-studio/import-curl') {
+        const { curl } = await readBody(req);
+        try {
+          const parsed = parseCurlCommand(curl);
+          return sendJson(res, 200, parsed);
+        } catch (err) {
+          return sendJson(res, 400, { error: err.message });
+        }
+      }
+
+      if (req.method === 'POST' && reqPath === '/api/v1/api-studio/execute') {
+        const { method, url: targetUrl, headers, body, assertions } = await readBody(req);
+        if (!targetUrl) return sendJson(res, 400, { error: 'url required' });
+        try {
+          const result = await runApiStudioRequest({ method, url: targetUrl, headers, body, assertions });
+          await store.audit(claims.sub, 'api_studio_execute', 'api_requests', targetUrl, {
+            method: method || 'GET',
+            status: result.status,
+          });
+          return sendJson(res, 200, result);
+        } catch (err) {
+          return sendJson(res, 400, { error: err.message });
+        }
+      }
+
+      if (req.method === 'GET' && reqPath === '/api/v1/hardware/nfc-profiles') {
+        return sendJson(res, 200, { items: await store.listNfcProfiles() });
+      }
+
+      if (req.method === 'POST' && reqPath === '/api/v1/hardware/nfc-profiles') {
+        const { name, recordType, payload, capacityBytes, verified } = await readBody(req);
+        if (!name || !payload) return sendJson(res, 400, { error: 'name and payload required' });
+        const parsed = parseNdefPayload(payload);
+        if (!parsed.safeToOpen) {
+          return sendJson(res, 400, { error: 'Unsafe NDEF payload rejected', parsed });
+        }
+        const item = await store.createNfcProfile({ name, recordType, payload, capacityBytes, verified });
+        await store.audit(claims.sub, 'create_nfc_profile', 'nfc_profiles', item.id, { recordType: item.recordType });
+        return sendJson(res, 201, { item });
+      }
+
+      if (req.method === 'POST' && reqPath === '/api/v1/hardware/nfc-verify') {
+        const { expectedPayload, actualPayload } = await readBody(req);
+        if (expectedPayload === undefined || actualPayload === undefined) {
+          return sendJson(res, 400, { error: 'expectedPayload and actualPayload required' });
+        }
+        return sendJson(res, 200, verifyNfcReadback(expectedPayload, actualPayload));
+      }
+
+      if (req.method === 'GET' && reqPath === '/api/v1/admin/settings') {
+        return sendJson(res, 200, { settings: await store.getAdminSettings() });
+      }
+
+      if (req.method === 'PUT' && reqPath === '/api/v1/admin/settings') {
+        if (!hasRole(claims, ['super_admin', 'it_admin'])) {
+          return sendJson(res, 403, { error: 'Forbidden: admin role required' });
+        }
+        const patch = await readBody(req);
+        const settings = await store.updateAdminSettings(patch);
+        await store.audit(claims.sub, 'update_admin_settings', 'admin_settings', 'global', patch);
+        return sendJson(res, 200, { settings });
       }
 
       return sendJson(res, 404, { error: 'Not found' });

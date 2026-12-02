@@ -1,5 +1,5 @@
 // Unified Domain Module: privacy-crypto
-// Consolidates 4 repositories: age, cryptomator, openssl, veracrypt
+// Consolidates 5 repositories: age, cryptomator, gnupg, openssl, veracrypt
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

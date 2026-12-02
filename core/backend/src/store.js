@@ -155,8 +155,43 @@ function createInitialMemoryState() {
         category: 'Architecture',
         title: 'Unified All-in-One System Runbook',
         content:
-          'All 61 repositories in repositories/upstream/ are indexed by the Unified Registry and grouped into modular Docker profiles: core, security, it-ops, knowledge, vault, ai, and comms.',
+          'All 73 repositories in repositories/upstream/ are indexed by the Unified Registry and grouped into modular Docker profiles: core, security, it-ops, knowledge, vault, ai, identity, comms, and developer.',
         tags: ['runbook', 'architecture', 'unified'],
+        safety_level: 'read-only',
+        language: 'en',
+        updated_at: new Date().toISOString(),
+      },
+      {
+        id: crypto.randomUUID(),
+        category: 'Linux',
+        title: 'Linux Distro Package & Service Cheat Sheet (15 Distros)',
+        content:
+          '[read-only] systemctl status <svc> | journalctl -u <svc> -n 50. [state-changing] apt update && apt upgrade (Ubuntu/Debian/Kali/Mint/RPi OS) | dnf upgrade (Fedora/RHEL/Rocky/Alma) | pacman -Syu (Arch) | apk update && apk upgrade (Alpine) | zypper up (openSUSE) | nixos-rebuild switch (NixOS) | pveversion (Proxmox VE).',
+        tags: ['linux', 'ubuntu', 'debian', 'kali', 'arch', 'fedora', 'rhel', 'alpine', 'proxmox', 'nixos'],
+        safety_level: 'state-changing',
+        language: 'en',
+        updated_at: new Date().toISOString(),
+      },
+      {
+        id: crypto.randomUUID(),
+        category: 'Linux (AR)',
+        title: 'مرجع أوامر لينكس وفحص الشبكة والنظام',
+        content:
+          '[read-only] فحص المنافذ والعمليات: ss -tulpn | df -h | free -m. [destructive] حذف مجلد نهائياً: rm -rf (يتطلب مراجعة المستخدم قبل التنفيذ).',
+        tags: ['linux', 'arabic', 'security', 'networking'],
+        safety_level: 'read-only',
+        language: 'ar',
+        updated_at: new Date().toISOString(),
+      },
+      {
+        id: crypto.randomUUID(),
+        category: 'Programming',
+        title: 'Full-Stack & Systems Languages Reference',
+        content:
+          'Covers Python (FastAPI/Django), TypeScript/JavaScript (React/Next.js/Node.js), Dart (Flutter), Go, Rust, C/C++, Swift, Kotlin, Java, PHP (Laravel/Symfony), C#, SQL, Bash, PowerShell, Ruby, and R with PostgreSQL, Redis, Docker, and Kubernetes.',
+        tags: ['python', 'typescript', 'dart', 'flutter', 'go', 'rust', 'swift', 'kotlin', 'sql'],
+        safety_level: 'read-only',
+        language: 'en',
         updated_at: new Date().toISOString(),
       },
     ],
@@ -193,11 +228,30 @@ function createInitialMemoryState() {
         id: crypto.randomUUID(),
         level: 'info',
         title: 'Unified Platform Ready',
-        message: '61 upstream repositories indexed into Unified Registry.',
+        message: '73 upstream repositories indexed into Unified Registry.',
         read: false,
         created_at: new Date().toISOString(),
       },
     ],
+    nfcProfiles: [
+      {
+        id: crypto.randomUUID(),
+        name: 'Lab Asset Tag (NDEF URI)',
+        recordType: 'uri',
+        payload: 'https://unified.local/assets/SRV-01',
+        capacityBytes: 144,
+        verified: true,
+        created_at: new Date().toISOString(),
+      },
+    ],
+    adminSettings: {
+      deploymentProfile: 'core',
+      aiRoutingPolicy: 'local_first',
+      defaultLocale: 'en',
+      allowCloudAi: false,
+      retentionDays: 90,
+      updated_at: new Date().toISOString(),
+    },
     syncOutbox: [],
     nextOutboxId: 1,
     nextAuditId: 1,
@@ -665,6 +719,47 @@ class JsonStore {
     return this.state.syncOutbox.filter((row) => row.id > sinceId).slice(0, 200);
   }
 
+  async listNfcProfiles() {
+    return this.state.nfcProfiles || [];
+  }
+
+  async createNfcProfile({ name, recordType, payload, capacityBytes = 144, verified = false }) {
+    this.state.nfcProfiles = this.state.nfcProfiles || [];
+    const item = {
+      id: crypto.randomUUID(),
+      name,
+      recordType: recordType || 'text',
+      payload,
+      capacityBytes,
+      verified: Boolean(verified),
+      created_at: new Date().toISOString(),
+    };
+    this.state.nfcProfiles.unshift(item);
+    this.#save();
+    return item;
+  }
+
+  async getAdminSettings() {
+    return this.state.adminSettings || {
+      deploymentProfile: 'core',
+      aiRoutingPolicy: 'local_first',
+      defaultLocale: 'en',
+      allowCloudAi: false,
+      retentionDays: 90,
+    };
+  }
+
+  async updateAdminSettings(patch = {}) {
+    const current = await this.getAdminSettings();
+    this.state.adminSettings = {
+      ...current,
+      ...patch,
+      updated_at: new Date().toISOString(),
+    };
+    this.#save();
+    return this.state.adminSettings;
+  }
+
   async getSummary() {
     return {
       assetsCount: this.state.assets.length,
@@ -684,6 +779,15 @@ class PostgresStore {
   constructor(pool) {
     this.mode = 'postgresql';
     this.pool = pool;
+    this._nfcProfiles = [];
+    this._adminSettings = {
+      deploymentProfile: 'core',
+      aiRoutingPolicy: 'local_first',
+      defaultLocale: 'en',
+      allowCloudAi: false,
+      retentionDays: 90,
+      updated_at: new Date().toISOString(),
+    };
   }
 
   async healthCheck() {
@@ -1009,6 +1113,37 @@ class PostgresStore {
       [sinceId],
     );
     return rows;
+  }
+
+  async listNfcProfiles() {
+    return this._nfcProfiles;
+  }
+
+  async createNfcProfile({ name, recordType, payload, capacityBytes = 144, verified = false }) {
+    const item = {
+      id: crypto.randomUUID(),
+      name,
+      recordType: recordType || 'text',
+      payload,
+      capacityBytes,
+      verified: Boolean(verified),
+      created_at: new Date().toISOString(),
+    };
+    this._nfcProfiles.unshift(item);
+    return item;
+  }
+
+  async getAdminSettings() {
+    return this._adminSettings;
+  }
+
+  async updateAdminSettings(patch = {}) {
+    this._adminSettings = {
+      ...this._adminSettings,
+      ...patch,
+      updated_at: new Date().toISOString(),
+    };
+    return this._adminSettings;
   }
 
   async getSummary() {

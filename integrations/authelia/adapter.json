@@ -1,0 +1,12 @@
+{
+  "id": "authelia",
+  "name": "Authelia",
+  "domainModule": "identity-vault",
+  "integrationMode": "adapter",
+  "composeProfile": "identity",
+  "endpointUrl": "http://localhost:9091",
+  "healthPath": "/api/health",
+  "upstreamPath": "repositories/upstream/authelia",
+  "upstreamUrl": "https://github.com/authelia/authelia.git",
+  "commit": "f2cfc5ac6ca77ac61ab73633433a7b2bd0d9241c"
+}

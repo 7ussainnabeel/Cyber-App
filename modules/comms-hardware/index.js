@@ -1,5 +1,5 @@
 // Unified Domain Module: comms-hardware
-// Consolidates 10 repositories: bitchat, bitchat-android, dolphy, element-android, element-x-ios, mattermost, nextcloud-spreed, rocketchat, synapse, zulip
+// Consolidates 12 repositories: bitchat, bitchat-android, dolphy, element-android, element-x-ios, mattermost, mattermost-mobile, nextcloud-spreed, rocketchat, synapse, zulip, zulip-mobile
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

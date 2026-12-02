@@ -1,6 +1,6 @@
 {
   "module": "knowledge-docs",
-  "repositoryCount": 8,
+  "repositoryCount": 10,
   "repositories": [
     {
       "id": "affine",
@@ -66,6 +66,34 @@
       ],
       "upstreamPath": "repositories/upstream/drawio-desktop",
       "commit": "5e8406789216bed8f043bc503f4927b4034d7a71",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "kiwix",
+      "name": "Kiwix",
+      "integrationMode": "adapter",
+      "composeProfile": "knowledge",
+      "capabilities": [
+        "offline-zim",
+        "wikipedia",
+        "docs-archive"
+      ],
+      "upstreamPath": "repositories/upstream/kiwix",
+      "commit": "cf4bd236431785f44b8bc78f47e86fe19d8d0b28",
+      "licenseFile": "COPYING"
+    },
+    {
+      "id": "kolibri",
+      "name": "Kolibri",
+      "integrationMode": "adapter",
+      "composeProfile": "knowledge",
+      "capabilities": [
+        "offline-learning",
+        "curriculum",
+        "quizzes"
+      ],
+      "upstreamPath": "repositories/upstream/kolibri",
+      "commit": "2d3add27076c9407a737453ce15221357057d4f8",
       "licenseFile": "LICENSE"
     },
     {

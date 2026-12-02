@@ -1,5 +1,5 @@
 // Unified Domain Module: it-infrastructure
-// Consolidates 8 repositories: frappe-hrms, glpi, headscale, orangehrm, pi-hole, rackline, snipe-it, zammad
+// Consolidates 9 repositories: frappe-hrms, freescout, glpi, headscale, orangehrm, pi-hole, rackline, snipe-it, zammad
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

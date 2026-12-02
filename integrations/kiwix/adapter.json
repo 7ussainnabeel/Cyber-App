@@ -1,0 +1,12 @@
+{
+  "id": "kiwix",
+  "name": "Kiwix",
+  "domainModule": "knowledge-docs",
+  "integrationMode": "adapter",
+  "composeProfile": "knowledge",
+  "endpointUrl": "http://localhost:8098",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/kiwix",
+  "upstreamUrl": "https://github.com/kiwix/kiwix-tools.git",
+  "commit": "cf4bd236431785f44b8bc78f47e86fe19d8d0b28"
+}

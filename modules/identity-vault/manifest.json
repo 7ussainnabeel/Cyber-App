@@ -1,6 +1,6 @@
 {
   "module": "identity-vault",
-  "repositoryCount": 5,
+  "repositoryCount": 11,
   "repositories": [
     {
       "id": "2fauth",
@@ -17,6 +17,50 @@
       "licenseFile": "LICENSE"
     },
     {
+      "id": "authelia",
+      "name": "Authelia",
+      "integrationMode": "adapter",
+      "composeProfile": "identity",
+      "capabilities": [
+        "2fa",
+        "sso",
+        "reverse-proxy-auth"
+      ],
+      "upstreamPath": "repositories/upstream/authelia",
+      "commit": "f2cfc5ac6ca77ac61ab73633433a7b2bd0d9241c",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "authentik",
+      "name": "Authentik",
+      "integrationMode": "adapter",
+      "composeProfile": "identity",
+      "capabilities": [
+        "oidc",
+        "saml",
+        "sso",
+        "mfa",
+        "rbac"
+      ],
+      "upstreamPath": "repositories/upstream/authentik",
+      "commit": "3931139c2300b3e70a8ddaef2e9b693b45c25685",
+      "licenseFile": "LICENSE"
+    },
+    {
+      "id": "bitwarden-clients",
+      "name": "Bitwarden Clients",
+      "integrationMode": "reference",
+      "composeProfile": "vault",
+      "capabilities": [
+        "vault-client",
+        "autofill",
+        "e2ee"
+      ],
+      "upstreamPath": "repositories/upstream/bitwarden-clients",
+      "commit": "e1477f90de66d3037deb92521edfe2cc922c29d9",
+      "licenseFile": "LICENSE.txt"
+    },
+    {
       "id": "bitwarden-server",
       "name": "Bitwarden Server",
       "integrationMode": "adapter",
@@ -28,6 +72,21 @@
       "upstreamPath": "repositories/upstream/bitwarden-server",
       "commit": "174814f0989e23952d96226294e7b3c539c894d5",
       "licenseFile": "LICENSE_FAQ.md"
+    },
+    {
+      "id": "kanidm",
+      "name": "Kanidm",
+      "integrationMode": "adapter",
+      "composeProfile": "identity",
+      "capabilities": [
+        "identity",
+        "passkeys",
+        "ldap",
+        "radius"
+      ],
+      "upstreamPath": "repositories/upstream/kanidm",
+      "commit": "4d33fe57555b50b118f6917312bccb624d6dd967",
+      "licenseFile": "LICENSE.md"
     },
     {
       "id": "keepassxc",
@@ -43,6 +102,20 @@
       "licenseFile": "LICENSE.CC0"
     },
     {
+      "id": "keycloak",
+      "name": "Keycloak",
+      "integrationMode": "adapter",
+      "composeProfile": "identity",
+      "capabilities": [
+        "oidc",
+        "saml",
+        "identity-brokering"
+      ],
+      "upstreamPath": "repositories/upstream/keycloak",
+      "commit": "bf0402d1942f5f54bd3689bd3b7c532d972fe07f",
+      "licenseFile": "LICENSE.txt"
+    },
+    {
       "id": "passbolt",
       "name": "Passbolt",
       "integrationMode": "adapter",
@@ -54,6 +127,20 @@
       "upstreamPath": "repositories/upstream/passbolt",
       "commit": "87281294c234653b9872b58e3bbcbab42493a71d",
       "licenseFile": "LICENSE.txt"
+    },
+    {
+      "id": "psono",
+      "name": "Psono",
+      "integrationMode": "adapter",
+      "composeProfile": "vault",
+      "capabilities": [
+        "password-vault",
+        "team-secrets",
+        "e2ee"
+      ],
+      "upstreamPath": "repositories/upstream/psono",
+      "commit": "ccf9925c6ae7f99d297eea29145dd59ded261767",
+      "licenseFile": "LICENSE.md"
     },
     {
       "id": "vaultwarden",

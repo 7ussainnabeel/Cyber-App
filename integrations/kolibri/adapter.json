@@ -1,0 +1,12 @@
+{
+  "id": "kolibri",
+  "name": "Kolibri",
+  "domainModule": "knowledge-docs",
+  "integrationMode": "adapter",
+  "composeProfile": "knowledge",
+  "endpointUrl": "http://localhost:8099",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/kolibri",
+  "upstreamUrl": "https://github.com/learningequality/kolibri.git",
+  "commit": "2d3add27076c9407a737453ce15221357057d4f8"
+}

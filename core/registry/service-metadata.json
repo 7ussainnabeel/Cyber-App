@@ -608,5 +608,125 @@
     "healthPath": "/healthz",
     "capabilities": ["vector-db", "rag"],
     "description": "High-performance vector database for AI RAG workflows"
+  },
+  "freescout": {
+    "name": "FreeScout",
+    "category": "IT & Infrastructure",
+    "integrationMode": "consolidated",
+    "composeProfile": "it-ops",
+    "defaultPort": 8097,
+    "healthPath": "/",
+    "capabilities": ["helpdesk", "shared-inbox", "tickets"],
+    "description": "Self-hosted helpdesk and shared inbox consolidated into Service Desk"
+  },
+  "authentik": {
+    "name": "Authentik",
+    "category": "Identity & Vault",
+    "integrationMode": "adapter",
+    "composeProfile": "identity",
+    "defaultPort": 9000,
+    "healthPath": "/-/health/live/",
+    "capabilities": ["oidc", "saml", "sso", "mfa", "rbac"],
+    "description": "Open-source identity provider supporting OIDC, SAML, LDAP, and MFA"
+  },
+  "keycloak": {
+    "name": "Keycloak",
+    "category": "Identity & Vault",
+    "integrationMode": "adapter",
+    "composeProfile": "identity",
+    "defaultPort": 8180,
+    "healthPath": "/health/ready",
+    "capabilities": ["oidc", "saml", "identity-brokering"],
+    "description": "Enterprise identity and access management for modern apps and services"
+  },
+  "authelia": {
+    "name": "Authelia",
+    "category": "Identity & Vault",
+    "integrationMode": "adapter",
+    "composeProfile": "identity",
+    "defaultPort": 9091,
+    "healthPath": "/api/health",
+    "capabilities": ["2fa", "sso", "reverse-proxy-auth"],
+    "description": "Authentication and authorization server providing 2FA and SSO via reverse proxy"
+  },
+  "kanidm": {
+    "name": "Kanidm",
+    "category": "Identity & Vault",
+    "integrationMode": "adapter",
+    "composeProfile": "identity",
+    "defaultPort": 8443,
+    "healthPath": "/status",
+    "capabilities": ["identity", "passkeys", "ldap", "radius"],
+    "description": "Simple, secure identity management platform written in Rust with WebAuthn"
+  },
+  "psono": {
+    "name": "Psono",
+    "category": "Identity & Vault",
+    "integrationMode": "adapter",
+    "composeProfile": "vault",
+    "defaultPort": 10100,
+    "healthPath": "/info/",
+    "capabilities": ["password-vault", "team-secrets", "e2ee"],
+    "description": "Open-source enterprise password manager with client-side encryption"
+  },
+  "bitwarden-clients": {
+    "name": "Bitwarden Clients",
+    "category": "Identity & Vault",
+    "integrationMode": "reference",
+    "composeProfile": "vault",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["vault-client", "autofill", "e2ee"],
+    "description": "Official Bitwarden web, desktop, browser, and CLI client implementations"
+  },
+  "mattermost-mobile": {
+    "name": "Mattermost Mobile",
+    "category": "Comms & Hardware",
+    "integrationMode": "reference",
+    "composeProfile": "comms",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["mobile-chat", "push-notifications"],
+    "description": "Official Mattermost iOS and Android client reference codebase"
+  },
+  "zulip-mobile": {
+    "name": "Zulip Mobile",
+    "category": "Comms & Hardware",
+    "integrationMode": "reference",
+    "composeProfile": "comms",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["mobile-chat", "threaded-topics"],
+    "description": "Official Zulip mobile client reference codebase"
+  },
+  "kiwix": {
+    "name": "Kiwix",
+    "category": "Knowledge & Docs",
+    "integrationMode": "adapter",
+    "composeProfile": "knowledge",
+    "defaultPort": 8098,
+    "healthPath": "/",
+    "capabilities": ["offline-zim", "wikipedia", "docs-archive"],
+    "description": "Offline web content reader and ZIM archive server (kiwix-serve)"
+  },
+  "kolibri": {
+    "name": "Kolibri",
+    "category": "Knowledge & Docs",
+    "integrationMode": "adapter",
+    "composeProfile": "knowledge",
+    "defaultPort": 8099,
+    "healthPath": "/",
+    "capabilities": ["offline-learning", "curriculum", "quizzes"],
+    "description": "Offline-first educational learning platform and content library"
+  },
+  "gnupg": {
+    "name": "GnuPG",
+    "category": "Privacy & Crypto",
+    "integrationMode": "adapter",
+    "composeProfile": "core",
+    "defaultPort": null,
+    "healthPath": null,
+    "capabilities": ["openpgp", "signing", "encryption"],
+    "description": "Complete OpenPGP implementation for encrypted communication and signing"
   }
 }

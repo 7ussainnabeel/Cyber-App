@@ -1,5 +1,5 @@
 // Unified Domain Module: identity-vault
-// Consolidates 5 repositories: 2fauth, bitwarden-server, keepassxc, passbolt, vaultwarden
+// Consolidates 11 repositories: 2fauth, authelia, authentik, bitwarden-clients, bitwarden-server, kanidm, keepassxc, keycloak, passbolt, psono, vaultwarden
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

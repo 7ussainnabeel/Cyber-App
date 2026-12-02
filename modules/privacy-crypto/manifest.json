@@ -1,6 +1,6 @@
 {
   "module": "privacy-crypto",
-  "repositoryCount": 4,
+  "repositoryCount": 5,
   "repositories": [
     {
       "id": "age",
@@ -27,6 +27,20 @@
       "upstreamPath": "repositories/upstream/cryptomator",
       "commit": "84505d138a74260545ee7a8e8f80263bf4f7d3b0",
       "licenseFile": "none"
+    },
+    {
+      "id": "gnupg",
+      "name": "GnuPG",
+      "integrationMode": "adapter",
+      "composeProfile": "core",
+      "capabilities": [
+        "openpgp",
+        "signing",
+        "encryption"
+      ],
+      "upstreamPath": "repositories/upstream/gnupg",
+      "commit": "41b0886d05a733a0808af26b8b616ff1c21363e4",
+      "licenseFile": "COPYING"
     },
     {
       "id": "openssl",

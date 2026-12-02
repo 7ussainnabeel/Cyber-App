@@ -1,0 +1,12 @@
+{
+  "id": "freescout",
+  "name": "FreeScout",
+  "domainModule": "it-infrastructure",
+  "integrationMode": "consolidated",
+  "composeProfile": "it-ops",
+  "endpointUrl": "http://localhost:8097",
+  "healthPath": "/",
+  "upstreamPath": "repositories/upstream/freescout",
+  "upstreamUrl": "https://github.com/freescout-helpdesk/freescout.git",
+  "commit": "aef194057f860e882e5699f043612e1bcedfa71e"
+}

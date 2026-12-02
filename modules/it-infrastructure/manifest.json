@@ -1,6 +1,6 @@
 {
   "module": "it-infrastructure",
-  "repositoryCount": 8,
+  "repositoryCount": 9,
   "repositories": [
     {
       "id": "frappe-hrms",
@@ -14,6 +14,20 @@
       "upstreamPath": "repositories/upstream/frappe-hrms",
       "commit": "7216420935f6abe227a2fcb4a620995c6220f655",
       "licenseFile": "license.txt"
+    },
+    {
+      "id": "freescout",
+      "name": "FreeScout",
+      "integrationMode": "consolidated",
+      "composeProfile": "it-ops",
+      "capabilities": [
+        "helpdesk",
+        "shared-inbox",
+        "tickets"
+      ],
+      "upstreamPath": "repositories/upstream/freescout",
+      "commit": "aef194057f860e882e5699f043612e1bcedfa71e",
+      "licenseFile": "LICENSE"
     },
     {
       "id": "glpi",

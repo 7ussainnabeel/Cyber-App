@@ -60,3 +60,15 @@ dolphy	https://github.com/unvoiddd/Dolphy-App.git	db41e0b72a0090823595462bafd65f
 element-android	https://github.com/element-hq/element-android.git	08dc499968c2a7f8b6e8a25a0a834a8a783376e7	08dc499	LICENSE	2026-11-29T12:33:22Z
 element-x-ios	https://github.com/element-hq/element-x-ios.git	0d44399dc25d469677b5a495eba693430efa0e78	0d44399	none	2026-11-29T12:33:22Z
 qdrant	https://github.com/qdrant/qdrant.git	23065a0bf6857c3e5da45f6c8939cc746cc0580e	23065a0	LICENSE	2026-11-29T12:33:23Z
+freescout	https://github.com/freescout-helpdesk/freescout.git	aef194057f860e882e5699f043612e1bcedfa71e	aef1940	LICENSE	2026-12-02T09:27:30Z
+authentik	https://github.com/goauthentik/authentik.git	3931139c2300b3e70a8ddaef2e9b693b45c25685	3931139	LICENSE	2026-12-02T09:27:30Z
+keycloak	https://github.com/keycloak/keycloak.git	bf0402d1942f5f54bd3689bd3b7c532d972fe07f	bf0402d1	LICENSE.txt	2026-12-02T09:27:30Z
+authelia	https://github.com/authelia/authelia.git	f2cfc5ac6ca77ac61ab73633433a7b2bd0d9241c	f2cfc5a	LICENSE	2026-12-02T09:27:30Z
+kanidm	https://github.com/kanidm/kanidm.git	4d33fe57555b50b118f6917312bccb624d6dd967	4d33fe5	LICENSE.md	2026-12-02T09:27:30Z
+psono	https://github.com/psono/psono-server.git	ccf9925c6ae7f99d297eea29145dd59ded261767	ccf9925	LICENSE.md	2026-12-02T09:27:30Z
+bitwarden-clients	https://github.com/bitwarden/clients.git	e1477f90de66d3037deb92521edfe2cc922c29d9	e1477f9	LICENSE.txt	2026-12-02T09:27:30Z
+mattermost-mobile	https://github.com/mattermost/mattermost-mobile.git	a80a25f858f44a32acda48cb12d286d377c6c54e	a80a25f	LICENSE.txt	2026-12-02T09:27:30Z
+zulip-mobile	https://github.com/zulip/zulip-mobile.git	d7cf6da79b4b9467e240b42f24330e97390a8aff	d7cf6da	LICENSE	2026-12-02T09:27:30Z
+kiwix	https://github.com/kiwix/kiwix-tools.git	cf4bd236431785f44b8bc78f47e86fe19d8d0b28	cf4bd23	COPYING	2026-12-02T09:27:30Z
+kolibri	https://github.com/learningequality/kolibri.git	2d3add27076c9407a737453ce15221357057d4f8	2d3add2	LICENSE	2026-12-02T09:27:30Z
+gnupg	https://github.com/gpg/gnupg.git	41b0886d05a733a0808af26b8b616ff1c21363e4	41b0886	COPYING	2026-12-02T09:27:30Z

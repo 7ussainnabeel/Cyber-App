@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/database/unified_repository.dart';
 
 class HardwareAndServicesScreen extends StatefulWidget {
-  const HardwareAndServicesScreen({super.key});
+  final ValueChanged<int>? onOpenModule;
+  const HardwareAndServicesScreen({super.key, this.onOpenModule});
 
   @override
   State<HardwareAndServicesScreen> createState() => _HardwareAndServicesScreenState();
@@ -42,6 +43,18 @@ class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
         _hwRecords = hw;
       });
     }
+  }
+
+  int? _moduleIndexForService(Map<String, dynamic> svc) {
+    final id = (svc['id'] as String?) ?? '';
+    final cat = (svc['category'] as String?) ?? '';
+    if (id == 'it_tools') return 4;
+    if (id == 'appwrite') return 5;
+    if (cat == 'Cybersecurity' || cat == 'Mobile Security') return 1;
+    if (cat == 'Identity & Vault' || cat == 'Privacy & Crypto') return 2;
+    if (cat == 'Project & IT Mgmt' || cat == 'IT & Infrastructure') return 3;
+    if (cat == 'Knowledge & Docs') return 6;
+    return null;
   }
 
   Future<void> _configureEndpointDialog(Map<String, dynamic> svc) async {
@@ -180,11 +193,24 @@ class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
                   itemCount: filtered.length,
                   itemBuilder: (_, i) {
                     final s = filtered[i];
-                    return ListTile(
-                      title: Text(s['name'] as String),
-                      subtitle: Text('${s['category']} • ${s['execution_mode']} • ${s['notes'] ?? ''}'),
-                      trailing: Chip(label: Text(s['status'] as String)),
-                      onTap: () => _configureEndpointDialog(s),
+                    final targetIdx = _moduleIndexForService(s);
+                    return Card(
+                      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      child: ListTile(
+                        title: Text(s['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Text('${s['category']} • ${s['notes'] ?? ''}'),
+                        trailing: FilledButton.tonal(
+                          onPressed: () {
+                            if (targetIdx != null && widget.onOpenModule != null) {
+                              widget.onOpenModule!(targetIdx);
+                            } else {
+                              _tabs.animateTo(1);
+                            }
+                          },
+                          child: const Text('Open'),
+                        ),
+                        onTap: () => _configureEndpointDialog(s),
+                      ),
                     );
                   },
                 ),
