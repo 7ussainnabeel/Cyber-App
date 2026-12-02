@@ -358,6 +358,34 @@ test('server: full API integration in standalone mode', async () => {
     }).then((r) => r.json());
     assert.equal(adminPut.settings.aiRoutingPolicy, 'local_only');
     assert.equal(adminPut.settings.retentionDays, 180);
+
+    // Bidirectional Mobile <-> Server <-> Web Sync
+    const bidirPushRes = await fetch(`${base}/api/v1/sync/push`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        deviceId: 'flutter-mobile',
+        mutations: [
+          {
+            entityTable: 'it_assets',
+            entityId: '99',
+            operation: 'insert',
+            payload: { asset_tag: 'MOB-RACK-99', name: 'Mobile Added Switch', asset_type: 'network' },
+          },
+          {
+            entityTable: 'work_items',
+            entityId: '101',
+            operation: 'insert',
+            payload: { item_type: 'ticket', title: 'Mobile Ticket Sync', priority: 'high' },
+          },
+        ],
+      }),
+    }).then((r) => r.json());
+    assert.equal(bidirPushRes.accepted, 2);
+
+    const snap = await fetch(`${base}/api/v1/sync/snapshot`, { headers: authHeaders }).then((r) => r.json());
+    assert.ok(snap.assets.some((a) => a.asset_tag === 'MOB-RACK-99'));
+    assert.ok(snap.workItems.some((w) => w.title === 'Mobile Ticket Sync'));
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

@@ -4,6 +4,7 @@ import '../core/config/server_config.dart';
 import '../core/database/unified_repository.dart';
 import '../core/sync/sync_client.dart';
 import '../modules/api_studio/api_studio_screen.dart';
+import '../modules/comms/comms_ai_screen.dart';
 import '../modules/hardware_comms/hardware_comms_screen.dart';
 import '../modules/it_tools/it_tools_screen.dart';
 import '../modules/knowledge/knowledge_screen.dart';
@@ -21,23 +22,40 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
 
+  void _openModule(int idx) {
+    if (idx <= 4) {
+      setState(() => _index = idx);
+      return;
+    }
+    final Widget screen = switch (idx) {
+      5 => const ApiStudioScreen(),
+      6 => const KnowledgeScreen(),
+      7 => HardwareAndServicesScreen(
+          onOpenModule: (target) {
+            Navigator.of(context).pop();
+            _openModule(target);
+          },
+        ),
+      8 => const CommsAiScreen(),
+      _ => const SecurityScreen(),
+    };
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _DashboardHome(onNavigate: (i) => setState(() => _index = i)),
+      _DashboardHome(onNavigate: _openModule),
       const SecurityScreen(),
       const VaultScreen(),
       const OperationsScreen(),
       const ItToolsScreen(),
-      const ApiStudioScreen(),
-      const KnowledgeScreen(),
-      HardwareAndServicesScreen(onOpenModule: (i) => setState(() => _index = i)),
     ];
 
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _index > 4 ? 0 : _index,
+        selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.radar), label: 'SOC Hub'),
@@ -87,7 +105,7 @@ class _DashboardHomeState extends State<_DashboardHome> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Control Plane & Outbox Sync', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const Text('Control Plane & Web Sync', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               TextField(controller: urlCtrl, decoration: const InputDecoration(labelText: 'Server Base URL', isDense: true)),
               const SizedBox(height: 8),
@@ -107,18 +125,24 @@ class _DashboardHomeState extends State<_DashboardHome> {
                     child: OutlinedButton(
                       onPressed: () async {
                         try {
-                          await SyncClient.instance.authenticate(
+                          final token = await SyncClient.instance.authenticate(
                             baseUrl: urlCtrl.text.trim(),
                             username: userCtrl.text.trim(),
                             password: passCtrl.text,
                           );
-                          setSheetState(() => statusMsg = 'Signed in as ${userCtrl.text.trim()}');
+                          final syncRes = await SyncClient.instance.syncIfOnline(
+                            baseUrl: urlCtrl.text.trim(),
+                            jwtToken: token,
+                            deviceId: 'flutter-mobile',
+                          );
+                          setSheetState(() => statusMsg =
+                              'Signed in & synced (pushed ${syncRes.pushed}, pulled ${syncRes.pulled} from Web)');
                           _refresh();
                         } catch (e) {
                           setSheetState(() => statusMsg = 'Auth error: $e');
                         }
                       },
-                      child: const Text('Sign In'),
+                      child: const Text('Sign In & Sync'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -131,18 +155,19 @@ class _DashboardHomeState extends State<_DashboardHome> {
                           return;
                         }
                         try {
-                          final count = await SyncClient.instance.syncIfOnline(
+                          final syncRes = await SyncClient.instance.syncIfOnline(
                             baseUrl: urlCtrl.text.trim(),
                             jwtToken: token,
                             deviceId: 'flutter-mobile',
                           );
-                          setSheetState(() => statusMsg = 'Synced $count pending outbox item(s)');
+                          setSheetState(() => statusMsg =
+                              'Synced with Web: pushed ${syncRes.pushed}, pulled ${syncRes.pulled}');
                           _refresh();
                         } catch (e) {
                           setSheetState(() => statusMsg = 'Sync error: $e');
                         }
                       },
-                      child: const Text('Sync Outbox'),
+                      child: const Text('Sync Now'),
                     ),
                   ),
                 ],
@@ -176,16 +201,50 @@ class _DashboardHomeState extends State<_DashboardHome> {
     const muted = Color(0xFF7B8DA6);
 
     final modules = [
-      ('RED/BLUE TEAM', 'Threat Ops & MobSF', '${_counts['security_findings'] ?? 0} findings', Icons.security, red, 1),
-      ('ZERO-TRUST', 'Vaults & 2FAuth', '${(_counts['vault_credentials'] ?? 0) + (_counts['vault_totp'] ?? 0)} secrets', Icons.enhanced_encryption, cyan, 2),
-      ('DCIM / ITSM', 'Assets, Racks & Tasks', '${(_counts['it_assets'] ?? 0) + (_counts['work_items'] ?? 0)} records', Icons.dns, blue, 3),
-      ('OFFLINE LAB', 'IT-Tools Suite', '11 utilities', Icons.terminal, cyan, 4),
+      ('RED/BLUE TEAM', 'Threat Ops & Nmap', '${_counts['security_findings'] ?? 0} findings', Icons.security, red, 1),
+      ('ZERO-TRUST', 'Vaults, KeePass & 2FA', '${(_counts['vault_credentials'] ?? 0) + (_counts['vault_totp'] ?? 0)} secrets', Icons.enhanced_encryption, cyan, 2),
+      ('DCIM / ITSM', 'Rackline & Tickets', '${(_counts['it_assets'] ?? 0) + (_counts['work_items'] ?? 0)} records', Icons.dns, blue, 3),
+      ('OFFLINE LAB', '86 IT-Tools Suite', 'All upstream tools', Icons.terminal, cyan, 4),
       ('API / REST', 'API Studio', '${_counts['api_requests'] ?? 0} requests', Icons.http, blue, 5),
       ('NOMAD DOCS', 'Runbooks & Knowledge', '${_counts['knowledge_items'] ?? 0} docs', Icons.menu_book, cyan, 6),
-      ('BLE / NFC', 'BitChat & Dolphy', '${_counts['services'] ?? 0} modules', Icons.hub, blue, 7),
+      ('COMMS / AI', 'Chat, Ollama & Crypto', 'Mesh, AI & DNS', Icons.auto_awesome, cyan, 8),
+      ('73 MODULES', 'All Repos & NFC Lab', '${_counts['services'] ?? 0} modules', Icons.hub, blue, 7),
     ];
 
     return Scaffold(
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            children: [
+              const ListTile(
+                leading: Icon(Icons.shield_outlined, color: cyan),
+                title: Text('AEGIS // SECOPS', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('73-Repo Unified Mobile Platform'),
+              ),
+              const Divider(),
+              ...modules.map((m) => ListTile(
+                    leading: Icon(m.$4, color: m.$5),
+                    title: Text(m.$2),
+                    subtitle: Text(m.$3, style: const TextStyle(fontSize: 11.5)),
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onNavigate(m.$6);
+                    },
+                  )),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.sync_lock, color: cyan),
+                title: const Text('Server Connection & Sync'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openServerSyncSheet();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
       appBar: AppBar(
         title: const Row(
           children: [
@@ -200,7 +259,7 @@ class _DashboardHomeState extends State<_DashboardHome> {
         actions: [
           IconButton(
             icon: const Icon(Icons.sync_lock, color: cyan),
-            tooltip: 'Server & Sync',
+            tooltip: 'Server & Web Sync',
             onPressed: _openServerSyncSheet,
           ),
           IconButton(icon: const Icon(Icons.refresh, color: cyan), onPressed: _refresh),
@@ -228,20 +287,27 @@ class _DashboardHomeState extends State<_DashboardHome> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          _serverOnline ? 'CONTROL PLANE ONLINE' : 'AIR-GAPPED LOCAL DB MODE',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.9,
-                            color: cyan,
+                        Expanded(
+                          child: Text(
+                            _serverOnline ? 'CONTROL PLANE ONLINE' : 'AIR-GAPPED LOCAL DB MODE',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.9,
+                              color: cyan,
+                            ),
                           ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _openServerSyncSheet,
+                          icon: const Icon(Icons.sync, size: 16),
+                          label: const Text('Sync'),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
-                      _serverOnline ? ServerConfig.baseUrl : 'unified_platform.db (SQLite Encrypted)',
+                      _serverOnline ? ServerConfig.baseUrl : 'unified_platform.db (Local Offline SQLite)',
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 4),
@@ -261,7 +327,7 @@ class _DashboardHomeState extends State<_DashboardHome> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 1.18,
+                childAspectRatio: 1.22,
               ),
               itemCount: modules.length,
               itemBuilder: (context, idx) {

@@ -10,10 +10,10 @@ class HardwareAndServicesScreen extends StatefulWidget {
   State<HardwareAndServicesScreen> createState() => _HardwareAndServicesScreenState();
 }
 
-class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen> {
+  int _sectionIdx = 0;
   final _repo = UnifiedRepository.instance;
+  final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _services = [];
   List<Map<String, dynamic>> _hwRecords = [];
   String _categoryFilter = 'All';
@@ -21,16 +21,12 @@ class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
-    _tabs.addListener(() {
-      if (mounted) setState(() {});
-    });
     _load();
   }
 
   @override
   void dispose() {
-    _tabs.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -50,10 +46,13 @@ class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
     final cat = (svc['category'] as String?) ?? '';
     if (id == 'it_tools') return 4;
     if (id == 'appwrite') return 5;
+    if (id == 'ollama' || id == 'qdrant' || id == 'pihole' || id == 'headscale') return 8;
     if (cat == 'Cybersecurity' || cat == 'Mobile Security') return 1;
-    if (cat == 'Identity & Vault' || cat == 'Privacy & Crypto') return 2;
+    if (cat == 'Identity & Vault') return 2;
+    if (cat == 'Privacy & Crypto') return 8;
     if (cat == 'Project & IT Mgmt' || cat == 'IT & Infrastructure') return 3;
     if (cat == 'Knowledge & Docs') return 6;
+    if (cat == 'Comms & Hardware' && id != 'dolphy') return 8;
     return null;
   }
 
@@ -135,10 +134,22 @@ class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
     );
 
     if (ok == true && titleCtrl.text.trim().isNotEmpty) {
+      final payload = payloadCtrl.text;
+      final lower = payload.trim().toLowerCase();
+      final unsafe = lower.startsWith('javascript:') || lower.startsWith('data:text/html') || lower.startsWith('vbscript:');
+      if (module == 'nfc' && unsafe) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Unsafe NDEF URI scheme rejected (untrusted payload)')),
+          );
+        }
+        return;
+      }
       await _repo.insertRow('hardware_records', {
         'module': module,
         'title': titleCtrl.text.trim(),
-        'payload': payloadCtrl.text,
+        'payload': payload,
+        'metadata': 'bytes=${payload.length};safe=${!unsafe}',
         'created_at': DateTime.now().toIso8601String(),
       });
       await _load();
@@ -147,30 +158,56 @@ class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
 
   @override
   Widget build(BuildContext context) {
+    final q = _searchCtrl.text.trim().toLowerCase();
     final categories = ['All', ...{for (final s in _services) s['category'] as String}];
-    final filtered = _categoryFilter == 'All'
-        ? _services
-        : _services.where((s) => s['category'] == _categoryFilter).toList();
+    final filtered = _services.where((s) {
+      if (_categoryFilter != 'All' && s['category'] != _categoryFilter) return false;
+      if (q.isEmpty) return true;
+      return '${s['name']} ${s['id']} ${s['category']} ${s['notes'] ?? ''}'.toLowerCase().contains(q);
+    }).toList();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Services & Hardware Lab'),
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: [
-            Tab(icon: const Icon(Icons.hub), text: 'All Services (${_services.length})'),
-            const Tab(icon: Icon(Icons.nfc), text: 'NFC / Dolphy / BitChat'),
-          ],
-        ),
+        title: Text(_sectionIdx == 0 ? 'All ${_services.length} Upstream Modules' : 'NFC & Dolphy Lab'),
       ),
-      floatingActionButton: _tabs.index == 1
+      floatingActionButton: _sectionIdx == 1
           ? FloatingActionButton(onPressed: _addHardwareRecordDialog, child: const Icon(Icons.add))
           : null,
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<int>(
+                segments: [
+                  ButtonSegment(value: 0, label: Text('All Repos (${_services.length})')),
+                  const ButtonSegment(value: 1, label: Text('NFC / Dolphy Lab')),
+                ],
+                selected: {_sectionIdx},
+                onSelectionChanged: (s) => setState(() => _sectionIdx = s.first),
+              ),
+            ),
+          ),
+          Expanded(
+            child: IndexedStack(
+              index: _sectionIdx,
+              children: [
           Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: 'Search all ${_services.length} upstream repositories...',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ),
               SizedBox(
                 height: 48,
                 child: ListView(
@@ -204,7 +241,7 @@ class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
                             if (targetIdx != null && widget.onOpenModule != null) {
                               widget.onOpenModule!(targetIdx);
                             } else {
-                              _tabs.animateTo(1);
+                              setState(() => _sectionIdx = 1);
                             }
                           },
                           child: const Text('Open'),
@@ -245,6 +282,9 @@ class _HardwareAndServicesScreenState extends State<HardwareAndServicesScreen>
                     );
                   },
                 ),
+        ],
+            ),
+          ),
         ],
       ),
     );

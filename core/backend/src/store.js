@@ -700,19 +700,107 @@ class JsonStore {
 
   async pushSyncMutations(deviceId, mutations) {
     for (const m of mutations) {
+      const p = m.payload || {};
+      const syncTag = `${deviceId}:${m.entityTable}:${m.entityId}`;
+      if (m.operation === 'insert' || m.operation === 'update') {
+        if (m.entityTable === 'it_assets' && !this.state.assets.some((a) => a.sync_ref === syncTag)) {
+          this.state.assets.unshift({
+            id: crypto.randomUUID(),
+            sync_ref: syncTag,
+            asset_tag: p.asset_tag || `MOB-${m.entityId}`,
+            name: p.name || 'Mobile Asset',
+            asset_type: p.asset_type || 'endpoint',
+            ip_address: p.ip_address || null,
+            location: p.location || null,
+            status: p.status || 'active',
+            updated_at: p.updated_at || new Date().toISOString(),
+          });
+        } else if (m.entityTable === 'work_items' && !this.state.workItems.some((w) => w.sync_ref === syncTag)) {
+          this.state.workItems.unshift({
+            id: crypto.randomUUID(),
+            sync_ref: syncTag,
+            item_type: p.item_type || 'ticket',
+            title: p.title || 'Mobile Work Item',
+            description: p.description || '',
+            priority: p.priority || 'medium',
+            status: p.status || 'open',
+            assignee: p.assignee || null,
+            created_at: p.created_at || new Date().toISOString(),
+          });
+        } else if (m.entityTable === 'security_findings' && !this.state.securityFindings.some((f) => f.sync_ref === syncTag)) {
+          this.state.securityFindings.unshift({
+            id: crypto.randomUUID(),
+            sync_ref: syncTag,
+            source_engine: p.source || 'mobile',
+            severity: p.severity || 'medium',
+            title: p.title || 'Mobile Finding',
+            target: p.target || '',
+            description: p.description || '',
+            status: p.status || 'open',
+            detected_at: p.detected_at || new Date().toISOString(),
+          });
+        } else if (m.entityTable === 'knowledge_items' && !this.state.knowledgeItems.some((k) => k.sync_ref === syncTag)) {
+          this.state.knowledgeItems.unshift({
+            id: crypto.randomUUID(),
+            sync_ref: syncTag,
+            category: p.category || 'General',
+            title: p.title || 'Mobile Note',
+            content: p.content || '',
+            tags: typeof p.tags === 'string' ? p.tags.split(',').map((s) => s.trim()).filter(Boolean) : (p.tags || []),
+            updated_at: p.updated_at || new Date().toISOString(),
+          });
+        } else if (m.entityTable === 'api_requests' && !this.state.apiRequests.some((r) => r.sync_ref === syncTag)) {
+          this.state.apiRequests.unshift({
+            id: crypto.randomUUID(),
+            sync_ref: syncTag,
+            collection_name: p.collection_name || 'Mobile Sync',
+            name: p.name || `${p.method || 'GET'} ${p.url || ''}`,
+            method: p.method || 'GET',
+            url: p.url || '',
+            headers: {},
+            body: p.body || '',
+            updated_at: p.updated_at || new Date().toISOString(),
+          });
+        } else if (m.entityTable === 'hardware_records' && (p.module === 'comms' || p.module === 'bitchat')) {
+          this.state.commsMessages = this.state.commsMessages || [];
+          if (!this.state.commsMessages.some((c) => c.sync_ref === syncTag)) {
+            this.state.commsMessages.push({
+              id: crypto.randomUUID(),
+              sync_ref: syncTag,
+              channel: p.module === 'bitchat' ? '#bitchat-mesh' : '#general',
+              sender: deviceId,
+              body: p.payload || p.title || '',
+              created_at: p.created_at || new Date().toISOString(),
+            });
+          }
+        }
+      }
       this.state.syncOutbox.push({
         id: this.state.nextOutboxId++,
         device_id: deviceId,
         entity_table: m.entityTable,
         entity_id: String(m.entityId),
         operation: m.operation,
-        payload: m.payload || {},
+        payload: p,
         synced: true,
         created_at: new Date().toISOString(),
       });
     }
     this.#save();
     return mutations.length;
+  }
+
+  async getSyncSnapshot() {
+    return {
+      assets: this.state.assets,
+      workItems: this.state.workItems,
+      findings: this.state.securityFindings,
+      knowledge: this.state.knowledgeItems,
+      apiRequests: this.state.apiRequests,
+      racks: this.state.racks,
+      messages: this.state.commsMessages || [],
+      serverTime: new Date().toISOString(),
+    };
   }
 
   async pullSyncMutations(sinceId = 0) {
@@ -1113,6 +1201,27 @@ class PostgresStore {
       [sinceId],
     );
     return rows;
+  }
+
+  async getSyncSnapshot() {
+    const [assets, workItems, findings, knowledge, apiRequests, racks] = await Promise.all([
+      this.listAssets(),
+      this.listWorkItems(),
+      this.listSecurityFindings(),
+      this.listKnowledgeItems(),
+      this.listApiRequests(),
+      this.listRacks(),
+    ]);
+    return {
+      assets,
+      workItems,
+      findings,
+      knowledge,
+      apiRequests,
+      racks,
+      messages: [],
+      serverTime: new Date().toISOString(),
+    };
   }
 
   async listNfcProfiles() {

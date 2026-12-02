@@ -3,37 +3,40 @@ import 'package:flutter/material.dart';
 import '../../core/database/unified_repository.dart';
 
 class OperationsScreen extends StatefulWidget {
-  const OperationsScreen({super.key});
+  final String initialSection;
+  const OperationsScreen({super.key, this.initialSection = 'rackline'});
 
   @override
   State<OperationsScreen> createState() => _OperationsScreenState();
 }
 
-class _OperationsScreenState extends State<OperationsScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _OperationsScreenState extends State<OperationsScreen> {
   final _repo = UnifiedRepository.instance;
+  late String _section;
   List<Map<String, dynamic>> _assets = [];
+  List<Map<String, dynamic>> _rackDevices = [];
+  List<Map<String, dynamic>> _rackConnections = [];
   List<Map<String, dynamic>> _workItems = [];
+  String _selectedRack = 'RACK-A1';
+  String _ticketFilter = 'all';
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _section = widget.initialSection;
     _load();
-  }
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
     final assets = await _repo.listAll('it_assets', orderBy: 'id DESC');
+    final rackDevs = await _repo.listAll('rack_devices', orderBy: 'u_start DESC');
+    final rackConns = await _repo.listAll('rack_connections', orderBy: 'id DESC');
     final work = await _repo.listAll('work_items', orderBy: 'id DESC');
     if (mounted) {
       setState(() {
         _assets = assets;
+        _rackDevices = rackDevs;
+        _rackConnections = rackConns;
         _workItems = work;
       });
     }
@@ -49,12 +52,12 @@ class _OperationsScreenState extends State<OperationsScreen> with SingleTickerPr
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add IT Asset / Rack / VM'),
+        title: const Text('Add IT Asset / VM'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: tagCtrl, decoration: const InputDecoration(labelText: 'Asset Tag (e.g. RACK-01)')),
+              TextField(controller: tagCtrl, decoration: const InputDecoration(labelText: 'Asset Tag (e.g. SRV-01)')),
               TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name')),
               DropdownButtonFormField<String>(
                 initialValue: type,
@@ -90,40 +93,217 @@ class _OperationsScreenState extends State<OperationsScreen> with SingleTickerPr
     }
   }
 
+  Future<void> _mountRackDeviceDialog({int initialU = 42}) async {
+    final tagCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
+    final wattsCtrl = TextEditingController(text: '250');
+    final portsCtrl = TextEditingController(text: '24');
+    int uStart = initialU;
+    int uHeight = 1;
+    String deviceType = 'switch';
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text('Rackline: Mount in $_selectedRack'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: tagCtrl, decoration: const InputDecoration(labelText: 'Asset Tag (e.g. SW-CORE-01)')),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Device Name')),
+                DropdownButtonFormField<String>(
+                  initialValue: deviceType,
+                  items: const ['server', 'switch', 'firewall', 'pdu', 'ups', 'patch_panel', 'storage']
+                      .map((t) => DropdownMenuItem(value: t, child: Text(t.toUpperCase())))
+                      .toList(),
+                  onChanged: (v) => setDlgState(() => deviceType = v ?? deviceType),
+                  decoration: const InputDecoration(labelText: 'Equipment Type'),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        initialValue: uStart,
+                        items: List.generate(42, (i) => 42 - i)
+                            .map((u) => DropdownMenuItem(value: u, child: Text('U$u')))
+                            .toList(),
+                        onChanged: (v) => setDlgState(() => uStart = v ?? uStart),
+                        decoration: const InputDecoration(labelText: 'Top U-Slot'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        initialValue: uHeight,
+                        items: [1, 2, 3, 4, 6, 8]
+                            .map((h) => DropdownMenuItem(value: h, child: Text('${h}U')))
+                            .toList(),
+                        onChanged: (v) => setDlgState(() => uHeight = v ?? uHeight),
+                        decoration: const InputDecoration(labelText: 'Height'),
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: portsCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Ports'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: wattsCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Power (W)'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mount')),
+          ],
+        ),
+      ),
+    );
+
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      final colorMap = {
+        'server': '#0EA5E9',
+        'switch': '#00E5C3',
+        'firewall': '#FF4D5A',
+        'pdu': '#F59E0B',
+        'ups': '#F97316',
+        'patch_panel': '#8B5CF6',
+        'storage': '#38BDF8',
+      };
+      await _repo.insertRow('rack_devices', {
+        'rack_name': _selectedRack,
+        'u_start': uStart,
+        'u_height': uHeight,
+        'asset_tag': tagCtrl.text.trim().isEmpty ? 'DEV-${DateTime.now().millisecondsSinceEpoch % 1000}' : tagCtrl.text.trim(),
+        'device_name': nameCtrl.text.trim(),
+        'device_type': deviceType,
+        'power_watts': int.tryParse(wattsCtrl.text.trim()) ?? 250,
+        'ports_count': int.tryParse(portsCtrl.text.trim()) ?? 4,
+        'color_hex': colorMap[deviceType] ?? '#0EA5E9',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      await _load();
+    }
+  }
+
+  Future<void> _addConnectionDialog() async {
+    final rackDevs = _rackDevices.where((d) => d['rack_name'] == _selectedRack).toList();
+    final devNames = rackDevs.map((d) => d['device_name'] as String).toList();
+    final srcCtrl = TextEditingController(text: devNames.isNotEmpty ? devNames.first : '');
+    final srcPortCtrl = TextEditingController(text: 'eth0 / Gi1/0/1');
+    final dstCtrl = TextEditingController(text: devNames.length > 1 ? devNames[1] : '');
+    final dstPortCtrl = TextEditingController(text: 'eth1 / SFP+1');
+    final vlanCtrl = TextEditingController(text: 'VLAN 10');
+    String cableType = 'Cat6A';
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text('Add Cable Connection ($_selectedRack)'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: srcCtrl, decoration: const InputDecoration(labelText: 'Source Device')),
+                TextField(controller: srcPortCtrl, decoration: const InputDecoration(labelText: 'Source Port')),
+                TextField(controller: dstCtrl, decoration: const InputDecoration(labelText: 'Target Device')),
+                TextField(controller: dstPortCtrl, decoration: const InputDecoration(labelText: 'Target Port')),
+                DropdownButtonFormField<String>(
+                  initialValue: cableType,
+                  items: const ['Cat6A', 'Fiber OM4', 'Fiber OS2', 'DAC 10G', 'Power C13', 'Console']
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
+                  onChanged: (v) => setDlgState(() => cableType = v ?? cableType),
+                  decoration: const InputDecoration(labelText: 'Cable / Link Type'),
+                ),
+                TextField(controller: vlanCtrl, decoration: const InputDecoration(labelText: 'VLAN / Circuit ID')),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Connect')),
+          ],
+        ),
+      ),
+    );
+
+    if (ok == true && srcCtrl.text.trim().isNotEmpty && dstCtrl.text.trim().isNotEmpty) {
+      await _repo.insertRow('rack_connections', {
+        'rack_name': _selectedRack,
+        'src_device': srcCtrl.text.trim(),
+        'src_port': srcPortCtrl.text.trim(),
+        'dst_device': dstCtrl.text.trim(),
+        'dst_port': dstPortCtrl.text.trim(),
+        'cable_type': cableType,
+        'vlan': vlanCtrl.text.trim(),
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      await _load();
+    }
+  }
+
   Future<void> _addWorkItemDialog() async {
     final titleCtrl = TextEditingController();
-    String itemType = 'task';
+    final descCtrl = TextEditingController();
+    final assigneeCtrl = TextEditingController(text: 'SOC / IT Ops');
+    String itemType = 'ticket';
     String priority = 'medium';
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add Task / Support Ticket'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: itemType,
-              items: const ['task', 'ticket', 'incident']
-                  .map((t) => DropdownMenuItem(value: t, child: Text(t.toUpperCase())))
-                  .toList(),
-              onChanged: (v) => itemType = v ?? itemType,
-              decoration: const InputDecoration(labelText: 'Type'),
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: priority,
-              items: const ['low', 'medium', 'high', 'critical']
-                  .map((t) => DropdownMenuItem(value: t, child: Text(t.toUpperCase())))
-                  .toList(),
-              onChanged: (v) => priority = v ?? priority,
-              decoration: const InputDecoration(labelText: 'Priority'),
-            ),
-            TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
-          ],
+        title: const Text('Create Ticket / Task / Incident'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: itemType,
+                items: const ['ticket', 'task', 'incident']
+                    .map((t) => DropdownMenuItem(value: t, child: Text(t.toUpperCase())))
+                    .toList(),
+                onChanged: (v) => itemType = v ?? itemType,
+                decoration: const InputDecoration(labelText: 'Record Type'),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: priority,
+                items: const ['low', 'medium', 'high', 'critical']
+                    .map((t) => DropdownMenuItem(value: t, child: Text(t.toUpperCase())))
+                    .toList(),
+                onChanged: (v) => priority = v ?? priority,
+                decoration: const InputDecoration(labelText: 'Priority'),
+              ),
+              TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title / Subject')),
+              TextField(controller: assigneeCtrl, decoration: const InputDecoration(labelText: 'Assignee')),
+              TextField(
+                controller: descCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Description / SLA Notes'),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create')),
         ],
       ),
     );
@@ -132,75 +312,333 @@ class _OperationsScreenState extends State<OperationsScreen> with SingleTickerPr
       await _repo.insertRow('work_items', {
         'item_type': itemType,
         'title': titleCtrl.text.trim(),
+        'description': descCtrl.text.trim(),
         'priority': priority,
         'status': 'open',
+        'assignee': assigneeCtrl.text.trim(),
         'created_at': DateTime.now().toIso8601String(),
       });
       await _load();
     }
   }
 
+  Color _hexToColor(String hex) {
+    final cleaned = hex.replaceAll('#', '');
+    final val = int.tryParse('FF$cleaned', radix: 16) ?? 0xFF0EA5E9;
+    return Color(val);
+  }
+
+  Widget _buildRacklineTab() {
+    final devs = _rackDevices.where((d) => d['rack_name'] == _selectedRack).toList();
+    final conns = _rackConnections.where((c) => c['rack_name'] == _selectedRack).toList();
+    final totalWatts = devs.fold<int>(0, (sum, d) => sum + ((d['power_watts'] as int?) ?? 0));
+    final usedUnits = devs.fold<int>(0, (sum, d) => sum + ((d['u_height'] as int?) ?? 1));
+
+    // Map each U-slot (1..42) to the mounted device occupying it
+    final Map<int, Map<String, dynamic>> slotOwner = {};
+    for (final d in devs) {
+      final start = (d['u_start'] as int?) ?? 1;
+      final h = (d['u_height'] as int?) ?? 1;
+      for (var u = start; u > start - h && u >= 1; u--) {
+        slotOwner[u] = d;
+      }
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.view_module, color: Color(0xFF00E5C3)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButton<String>(
+                        value: _selectedRack,
+                        isExpanded: true,
+                        items: const ['RACK-A1', 'RACK-A2', 'RACK-DMZ']
+                            .map((r) => DropdownMenuItem(value: r, child: Text('Rackline: $r (42U)')))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _selectedRack = v);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: () => _mountRackDeviceDialog(),
+                      icon: const Icon(Icons.add_box, size: 18),
+                      label: const Text('Mount'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${devs.length} devices • $usedUnits/42U used • ${totalWatts}W draw • ${conns.length} cable links',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        // 42U Visual Rack Elevation Diagram
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('42U RACK ELEVATION DIAGRAM', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+                const SizedBox(height: 8),
+                ...List.generate(42, (idx) {
+                  final u = 42 - idx;
+                  final dev = slotOwner[u];
+                  final isTopOfDevice = dev != null && dev['u_start'] == u;
+                  final color = dev != null ? _hexToColor((dev['color_hex'] as String?) ?? '#0EA5E9') : const Color(0xFF1E2B3E);
+                  return InkWell(
+                    onTap: dev == null ? () => _mountRackDeviceDialog(initialU: u) : null,
+                    child: Container(
+                      height: 22,
+                      margin: const EdgeInsets.only(bottom: 2),
+                      decoration: BoxDecoration(
+                        color: dev != null ? color.withValues(alpha: 0.22) : const Color(0xFF090E17),
+                        border: Border.all(color: dev != null ? color : const Color(0xFF1E2B3E)),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 30,
+                            child: Text('U$u', style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: Color(0xFF94A3B8))),
+                          ),
+                          Expanded(
+                            child: Text(
+                              dev == null
+                                  ? '— empty slot (tap to mount) —'
+                                  : (isTopOfDevice
+                                      ? '${dev['device_name']} [${dev['asset_tag']}] • ${dev['u_height']}U • ${dev['ports_count']}P • ${dev['power_watts']}W'
+                                      : '↳ ${dev['device_name']} (occupied)'),
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: isTopOfDevice ? FontWeight.w600 : FontWeight.normal,
+                                color: dev != null ? Colors.white : const Color(0xFF475569),
+                              ),
+                            ),
+                          ),
+                          if (isTopOfDevice)
+                            InkWell(
+                              onTap: () async {
+                                await _repo.deleteById('rack_devices', dev['id']);
+                                await _load();
+                              },
+                              child: const Icon(Icons.close, size: 14, color: Color(0xFFFF4D5A)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Port & Cable Connections
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.cable, color: Color(0xFF0EA5E9), size: 18),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('PORT & CABLE CONNECTIONS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _addConnectionDialog,
+                      icon: const Icon(Icons.add_link, size: 16),
+                      label: const Text('Add Link'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (conns.isEmpty)
+                  const Text('No rack cable connections defined yet.', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)))
+                else
+                  ...conns.map((c) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.settings_ethernet, color: Color(0xFF00E5C3), size: 18),
+                        title: Text('${c['src_device']} (${c['src_port']})  ⇄  ${c['dst_device']} (${c['dst_port']})',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        subtitle: Text('${c['cable_type']} • ${c['vlan'] ?? 'Untagged'}', style: const TextStyle(fontSize: 11)),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                          onPressed: () async {
+                            await _repo.deleteById('rack_connections', c['id']);
+                            await _load();
+                          },
+                        ),
+                      )),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTicketsTab() {
+    final filtered = _ticketFilter == 'all'
+        ? _workItems
+        : _workItems.where((w) => w['item_type'] == _ticketFilter).toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: ['all', 'ticket', 'task', 'incident'].map((f) {
+                final selected = _ticketFilter == f;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: FilterChip(
+                    label: Text(f.toUpperCase()),
+                    selected: selected,
+                    onSelected: (_) => setState(() => _ticketFilter = f),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        Expanded(
+          child: filtered.isEmpty
+              ? const Center(child: Text('No tickets, tasks, or incidents yet.'))
+              : ListView.builder(
+                  itemCount: filtered.length,
+                  itemBuilder: (_, i) {
+                    final w = filtered[i];
+                    final status = (w['status'] as String?) ?? 'open';
+                    final priority = (w['priority'] as String?) ?? 'medium';
+                    return Card(
+                      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                      child: ListTile(
+                        leading: Chip(
+                          label: Text('#${w['id']} ${(w['item_type'] as String).toUpperCase()}', style: const TextStyle(fontSize: 10)),
+                        ),
+                        title: Text(w['title'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Priority: ${priority.toUpperCase()} • Status: ${status.toUpperCase()} • ${w['assignee'] ?? 'Unassigned'}'),
+                            if ((w['description'] as String?)?.isNotEmpty == true)
+                              Text(w['description'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5)),
+                          ],
+                        ),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (val) async {
+                            if (val == 'delete') {
+                              await _repo.deleteById('work_items', w['id']);
+                            } else {
+                              await _repo.updateRow('work_items', {'status': val}, 'id = ?', [w['id']]);
+                            }
+                            await _load();
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'open', child: Text('Mark Open')),
+                            PopupMenuItem(value: 'in_progress', child: Text('Mark In Progress')),
+                            PopupMenuItem(value: 'done', child: Text('Mark Resolved / Done')),
+                            PopupMenuItem(value: 'closed', child: Text('Close Ticket')),
+                            PopupMenuItem(value: 'delete', child: Text('Delete')),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final title = switch (_section) {
+      'rackline' => 'Rackline 42U & Cabling',
+      'tickets' => 'Tickets & Tasks',
+      _ => 'IT Assets & Inventory',
+    };
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('IT, Infra & Projects'),
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(icon: Icon(Icons.dns), text: 'Assets & Racks'),
-            Tab(icon: Icon(Icons.task_alt), text: 'Tasks & Tickets'),
-          ],
-        ),
-      ),
+      appBar: AppBar(title: Text(title)),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _tabs.index == 0 ? _addAssetDialog() : _addWorkItemDialog(),
+        onPressed: () {
+          if (_section == 'assets') _addAssetDialog();
+          if (_section == 'rackline') _mountRackDeviceDialog();
+          if (_section == 'tickets') _addWorkItemDialog();
+        },
         child: const Icon(Icons.add),
       ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
         children: [
-          _assets.isEmpty
-              ? const Center(child: Text('No IT assets or racks recorded yet.'))
-              : ListView.builder(
-                  itemCount: _assets.length,
-                  itemBuilder: (_, i) {
-                    final a = _assets[i];
-                    return ListTile(
-                      leading: const Icon(Icons.storage),
-                      title: Text('${a['name']} (${a['asset_tag']})'),
-                      subtitle: Text('${a['asset_type']} • ${a['ip_address'] ?? 'no IP'} • ${a['location'] ?? ''}'),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () async {
-                          await _repo.deleteById('it_assets', a['id']);
-                          await _load();
-                        },
-                      ),
-                    );
-                  },
-                ),
-          _workItems.isEmpty
-              ? const Center(child: Text('No tasks or support tickets yet.'))
-              : ListView.builder(
-                  itemCount: _workItems.length,
-                  itemBuilder: (_, i) {
-                    final w = _workItems[i];
-                    return ListTile(
-                      leading: Chip(label: Text((w['item_type'] as String).toUpperCase())),
-                      title: Text(w['title'] as String),
-                      subtitle: Text('Priority: ${w['priority']} • Status: ${w['status']}'),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.check_circle_outline),
-                        onPressed: () async {
-                          final next = w['status'] == 'done' ? 'open' : 'done';
-                          await _repo.updateRow('work_items', {'status': next}, 'id = ?', [w['id']]);
-                          await _load();
-                        },
-                      ),
-                    );
-                  },
-                ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'rackline', icon: Icon(Icons.view_module, size: 16), label: Text('Rackline')),
+                  ButtonSegment(value: 'tickets', icon: Icon(Icons.confirmation_number, size: 16), label: Text('Tickets')),
+                  ButtonSegment(value: 'assets', icon: Icon(Icons.dns, size: 16), label: Text('Assets')),
+                ],
+                selected: {_section},
+                onSelectionChanged: (s) => setState(() => _section = s.first),
+              ),
+            ),
+          ),
+          Expanded(
+            child: switch (_section) {
+              'rackline' => _buildRacklineTab(),
+              'tickets' => _buildTicketsTab(),
+              _ => _assets.isEmpty
+                  ? const Center(child: Text('No IT assets recorded yet.'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: _assets.length,
+                      itemBuilder: (_, i) {
+                        final a = _assets[i];
+                        return Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.storage),
+                            title: Text('${a['name']} (${a['asset_tag']})'),
+                            subtitle: Text('${a['asset_type']} • ${a['ip_address'] ?? 'no IP'} • ${a['location'] ?? ''}'),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () async {
+                                await _repo.deleteById('it_assets', a['id']);
+                                await _load();
+                              },
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            },
+          ),
         ],
       ),
     );

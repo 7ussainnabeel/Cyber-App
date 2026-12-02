@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unified_cyber_platform/core/config/server_config.dart';
 import 'package:unified_cyber_platform/core/registry/service_catalog.dart';
+import 'package:unified_cyber_platform/modules/it_tools/it_tools_catalog.dart';
 import 'package:unified_cyber_platform/modules/it_tools/it_tools_screen.dart';
 import 'package:unified_cyber_platform/modules/vault/totp_engine.dart';
 
@@ -41,11 +42,12 @@ void main() {
   });
 
   testWidgets('ItToolsScreen renders offline developer utilities', (tester) async {
+    expect(kUpstreamItTools.length, greaterThanOrEqualTo(85));
     await tester.pumpWidget(
       const MaterialApp(
         home: ItToolsScreen(),
       ),
     );
-    expect(find.text('IT-Tools (Offline Utilities)'), findsOneWidget);
+    expect(find.text('IT-Tools (${kUpstreamItTools.length} Upstream Tools)'), findsOneWidget);
   });
 }

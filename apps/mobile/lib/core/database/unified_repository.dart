@@ -19,6 +19,9 @@ class UnifiedRepository {
     'api_requests',
     'knowledge_items',
     'hardware_records',
+    'rack_devices',
+    'rack_connections',
+    'scan_reports',
   };
 
   Future<Database> get _db => UnifiedDatabase.instance.database;

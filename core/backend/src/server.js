@@ -659,6 +659,10 @@ export function createAppServer({ store, jwtSecret = process.env.JWT_SECRET || c
         return sendJson(res, 200, { items });
       }
 
+      if (req.method === 'GET' && reqPath === '/api/v1/sync/snapshot') {
+        return sendJson(res, 200, await store.getSyncSnapshot());
+      }
+
       if (req.method === 'GET' && reqPath === '/api/v1/audit-logs') {
         return sendJson(res, 200, { items: await store.listAuditLogs(50) });
       }

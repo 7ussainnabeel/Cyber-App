@@ -10,7 +10,7 @@ class UnifiedDatabase {
   static final UnifiedDatabase instance = UnifiedDatabase._();
 
   static const _dbName = 'unified_platform.db';
-  static const _dbVersion = 1;
+  static const _dbVersion = 2;
 
   Database? _db;
 
@@ -30,7 +30,73 @@ class UnifiedDatabase {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createV2Tables(db);
+      await _seedInitialRackline(db);
+    }
+  }
+
+  Future<void> _createV2Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS rack_devices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        rack_name TEXT NOT NULL DEFAULT 'RACK-A1',
+        u_start INTEGER NOT NULL,
+        u_height INTEGER NOT NULL DEFAULT 1,
+        asset_tag TEXT NOT NULL,
+        device_name TEXT NOT NULL,
+        device_type TEXT NOT NULL DEFAULT 'server',
+        power_watts INTEGER NOT NULL DEFAULT 250,
+        ports_count INTEGER NOT NULL DEFAULT 4,
+        color_hex TEXT NOT NULL DEFAULT '#0EA5E9',
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS rack_connections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        rack_name TEXT NOT NULL DEFAULT 'RACK-A1',
+        src_device TEXT NOT NULL,
+        src_port TEXT NOT NULL,
+        dst_device TEXT NOT NULL,
+        dst_port TEXT NOT NULL,
+        cable_type TEXT NOT NULL DEFAULT 'Cat6A',
+        vlan TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS kdbx_databases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        filename TEXT NOT NULL,
+        format TEXT NOT NULL,
+        version_info TEXT,
+        entry_count INTEGER NOT NULL DEFAULT 0,
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        sha256_hash TEXT NOT NULL,
+        file_path TEXT,
+        imported_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS scan_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        scan_type TEXT NOT NULL,
+        target TEXT NOT NULL,
+        summary TEXT NOT NULL,
+        open_ports_json TEXT,
+        report_text TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -175,7 +241,44 @@ class UnifiedDatabase {
       )
     ''');
 
+    await _createV2Tables(db);
     await _seedInitialKnowledge(db);
+    await _seedInitialRackline(db);
+  }
+
+  Future<void> _seedInitialRackline(Database db) async {
+    final existing = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM rack_devices')) ?? 0;
+    if (existing > 0) return;
+    final now = DateTime.now().toIso8601String();
+    final devices = [
+      {'rack_name': 'RACK-A1', 'u_start': 42, 'u_height': 1, 'asset_tag': 'SW-CORE-01', 'device_name': 'Core Switch 48P', 'device_type': 'switch', 'power_watts': 180, 'ports_count': 48, 'color_hex': '#00E5C3', 'created_at': now},
+      {'rack_name': 'RACK-A1', 'u_start': 40, 'u_height': 1, 'asset_tag': 'FW-EDGE-01', 'device_name': 'Edge Firewall', 'device_type': 'firewall', 'power_watts': 140, 'ports_count': 8, 'color_hex': '#FF4D5A', 'created_at': now},
+      {'rack_name': 'RACK-A1', 'u_start': 38, 'u_height': 2, 'asset_tag': 'PVE-NODE-01', 'device_name': 'Proxmox Hypervisor 01', 'device_type': 'server', 'power_watts': 420, 'ports_count': 4, 'color_hex': '#0EA5E9', 'created_at': now},
+      {'rack_name': 'RACK-A1', 'u_start': 1, 'u_height': 1, 'asset_tag': 'PDU-A1', 'device_name': 'Smart PDU A', 'device_type': 'pdu', 'power_watts': 25, 'ports_count': 12, 'color_hex': '#F59E0B', 'created_at': now},
+    ];
+    for (final d in devices) {
+      await db.insert('rack_devices', d);
+    }
+    await db.insert('rack_connections', {
+      'rack_name': 'RACK-A1',
+      'src_device': 'Edge Firewall',
+      'src_port': 'eth1 (LAN)',
+      'dst_device': 'Core Switch 48P',
+      'dst_port': 'SFP+49',
+      'cable_type': 'Fiber OM4',
+      'vlan': 'VLAN 10 (MGMT)',
+      'created_at': now,
+    });
+    await db.insert('rack_connections', {
+      'rack_name': 'RACK-A1',
+      'src_device': 'Core Switch 48P',
+      'src_port': 'Gi1/0/1',
+      'dst_device': 'Proxmox Hypervisor 01',
+      'dst_port': 'eno1',
+      'cable_type': 'Cat6A',
+      'vlan': 'VLAN 20 (VM)',
+      'created_at': now,
+    });
   }
 
   Future<void> _seedInitialKnowledge(Database db) async {

@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:crypto/crypto.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,38 +15,235 @@ class VaultScreen extends StatefulWidget {
   State<VaultScreen> createState() => _VaultScreenState();
 }
 
-class _VaultScreenState extends State<VaultScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _VaultScreenState extends State<VaultScreen> {
   final _repo = UnifiedRepository.instance;
+  String _section = 'passwords';
   List<Map<String, dynamic>> _credentials = [];
   List<Map<String, dynamic>> _totps = [];
+  List<Map<String, dynamic>> _kdbxDbs = [];
   Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
     _load();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (mounted && _section == 'totp') setState(() {});
     });
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
-    _tabs.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     final creds = await _repo.listAll('vault_credentials', orderBy: 'id DESC');
     final totps = await _repo.listAll('vault_totp', orderBy: 'id DESC');
+    final dbs = await _repo.listAll('kdbx_databases', orderBy: 'id DESC');
     if (!mounted) return;
     setState(() {
       _credentials = creds;
       _totps = totps;
+      _kdbxDbs = dbs;
     });
+  }
+
+  Future<void> _uploadKeepassDialog() async {
+    const fileChannel = MethodChannel('com.unified.platform/files');
+    final pathCtrl = TextEditingController();
+    final contentCtrl = TextEditingController();
+    String mode = 'browse';
+    String? pickedName;
+    List<int>? pickedBytes;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Upload KeePass DB (.kdbx / .xml / .csv)'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'browse', label: Text('Device File')),
+                    ButtonSegment(value: 'paste', label: Text('Paste XML/CSV')),
+                  ],
+                  selected: {mode},
+                  onSelectionChanged: (s) => setDlgState(() => mode = s.first),
+                ),
+                const SizedBox(height: 12),
+                if (mode == 'browse') ...[
+                  FilledButton.icon(
+                    onPressed: () async {
+                      try {
+                        final res = await fileChannel.invokeMapMethod<String, dynamic>('pickFile');
+                        if (res != null && res['bytes'] != null) {
+                          setDlgState(() {
+                            pickedName = res['name']?.toString() ?? 'vault.kdbx';
+                            pickedBytes = (res['bytes'] as Uint8List).toList();
+                          });
+                        }
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Picker error: $e')));
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.folder_open),
+                    label: Text(pickedName == null ? 'Browse .kdbx / .xml / .csv' : 'Selected: $pickedName'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: pathCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Or enter file path manually',
+                      hintText: '/path/to/vault.kdbx',
+                      isDense: true,
+                    ),
+                  ),
+                ] else
+                  TextField(
+                    controller: contentCtrl,
+                    maxLines: 6,
+                    decoration: const InputDecoration(
+                      labelText: 'KeePass XML or CSV export',
+                      hintText: 'Title,Username,Password,URL\nGitHub,user,pass,https://github.com',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Import')),
+          ],
+        ),
+      ),
+    );
+
+    if (ok != true) return;
+
+    try {
+      String filename = 'imported-keepass';
+      List<int> rawBytes = [];
+      String textContent = '';
+
+      if (mode == 'browse') {
+        if (pickedBytes != null) {
+          filename = pickedName ?? 'vault.kdbx';
+          rawBytes = pickedBytes!;
+          if (!filename.toLowerCase().endsWith('.kdbx')) {
+            textContent = utf8.decode(rawBytes, allowMalformed: true);
+          }
+        } else {
+          final filePath = pathCtrl.text.trim();
+          if (filePath.isEmpty) return;
+          final file = File(filePath);
+          if (!await file.exists()) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('File not found: $filePath')));
+            }
+            return;
+          }
+          filename = file.uri.pathSegments.isNotEmpty ? file.uri.pathSegments.last : filePath;
+          rawBytes = await file.readAsBytes();
+          if (!filename.toLowerCase().endsWith('.kdbx')) {
+            textContent = utf8.decode(rawBytes, allowMalformed: true);
+          }
+        }
+      } else {
+        textContent = contentCtrl.text.trim();
+        if (textContent.isEmpty) return;
+        rawBytes = utf8.encode(textContent);
+        filename = textContent.startsWith('<') ? 'pasted-keepass.xml' : 'pasted-keepass.csv';
+      }
+
+      final digest = sha256.convert(rawBytes).toString();
+      final now = DateTime.now().toIso8601String();
+      int importedCount = 0;
+      String format = 'CSV';
+      String versionInfo = 'KeePass Export';
+
+      // Check binary KDBX magic bytes: 03 D9 A2 9A
+      if (rawBytes.length >= 12 &&
+          rawBytes[0] == 0x03 &&
+          rawBytes[1] == 0xD9 &&
+          rawBytes[2] == 0xA2 &&
+          rawBytes[3] == 0x9A) {
+        format = 'KDBX';
+        final minor = rawBytes[8] | (rawBytes[9] << 8);
+        final major = rawBytes[10] | (rawBytes[11] << 8);
+        versionInfo = 'KDBX v$major.$minor (Encrypted Binary)';
+      } else if (textContent.contains('<KeePassFile>') || textContent.contains('<Entry>')) {
+        format = 'KeePass XML';
+        versionInfo = 'KeePass 2.x XML';
+        final entryRegex = RegExp(r'<Entry>([\s\S]*?)<\/Entry>');
+        final kvRegex = RegExp(r'<String>\s*<Key>([^<]+)<\/Key>\s*<Value[^>]*>([^<]*)<\/Value>\s*<\/String>');
+        for (final m in entryRegex.allMatches(textContent)) {
+          final fields = <String, String>{};
+          for (final kv in kvRegex.allMatches(m.group(1) ?? '')) {
+            fields[kv.group(1)!] = kv.group(2)!;
+          }
+          if ((fields['Title'] ?? '').isNotEmpty || (fields['UserName'] ?? '').isNotEmpty) {
+            await _repo.insertRow('vault_credentials', {
+              'title': fields['Title'] ?? 'KeePass Entry',
+              'username': fields['UserName'] ?? '',
+              'secret': fields['Password'] ?? '',
+              'url': fields['URL'] ?? '',
+              'category': 'KeePassXC',
+              'created_at': now,
+              'updated_at': now,
+            });
+            importedCount++;
+          }
+        }
+      } else {
+        // CSV import: Title,Username,Password,URL
+        final lines = const LineSplitter().convert(textContent).where((l) => l.trim().isNotEmpty).toList();
+        for (var i = 0; i < lines.length; i++) {
+          final cols = lines[i].split(',').map((c) => c.trim().replaceAll('"', '')).toList();
+          if (i == 0 && cols.isNotEmpty && cols[0].toLowerCase() == 'title') continue;
+          if (cols.length >= 2) {
+            await _repo.insertRow('vault_credentials', {
+              'title': cols[0].isEmpty ? 'KeePass Entry' : cols[0],
+              'username': cols[1],
+              'secret': cols.length > 2 ? cols[2] : '',
+              'url': cols.length > 3 ? cols[3] : '',
+              'category': 'KeePassXC',
+              'created_at': now,
+              'updated_at': now,
+            });
+            importedCount++;
+          }
+        }
+      }
+
+      await _repo.insertRow('kdbx_databases', {
+        'filename': filename,
+        'format': format,
+        'version_info': versionInfo,
+        'entry_count': importedCount,
+        'size_bytes': rawBytes.length,
+        'sha256_hash': digest,
+        'file_path': mode == 'file' ? pathCtrl.text.trim() : null,
+        'imported_at': now,
+      });
+
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Imported $filename ($format • $importedCount entries)')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('KeePass import failed: $e')));
+      }
+    }
   }
 
   Future<void> _addCredentialDialog() async {
@@ -133,86 +333,137 @@ class _VaultScreenState extends State<VaultScreen> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Identity & Vaults'),
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(icon: Icon(Icons.password), text: 'Passwords'),
-            Tab(icon: Icon(Icons.phonelink_lock), text: '2FAuth TOTP'),
-          ],
-        ),
+        title: const Text('Vault & 2FAuth'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.upload_file),
+            tooltip: 'Upload KeePass DB',
+            onPressed: _uploadKeepassDialog,
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _tabs.index == 0 ? _addCredentialDialog() : _addTotpDialog(),
+        onPressed: () => _section == 'passwords' ? _addCredentialDialog() : _addTotpDialog(),
         child: const Icon(Icons.add),
       ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
         children: [
-          _credentials.isEmpty
-              ? const Center(child: Text('No saved credentials in unified DB.'))
-              : ListView.builder(
-                  itemCount: _credentials.length,
-                  itemBuilder: (_, i) {
-                    final item = _credentials[i];
-                    return ListTile(
-                      leading: const Icon(Icons.key),
-                      title: Text(item['title'] as String),
-                      subtitle: Text(item['username'] as String),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.copy),
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: item['secret'] as String));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Secret copied to clipboard')),
-                              );
-                            },
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () async {
-                              await _repo.deleteById('vault_credentials', item['id']);
-                              await _load();
-                            },
-                          ),
-                        ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'passwords', icon: Icon(Icons.password, size: 16), label: Text('Passwords & KeePass')),
+                  ButtonSegment(value: 'totp', icon: Icon(Icons.phonelink_lock, size: 16), label: Text('2FAuth TOTP')),
+                ],
+                selected: {_section},
+                onSelectionChanged: (s) => setState(() => _section = s.first),
+              ),
+            ),
+          ),
+          Expanded(
+            child: _section == 'passwords'
+                ? ListView(
+                    padding: const EdgeInsets.all(14),
+                    children: [
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.upload_file, color: Color(0xFF00E5C3)),
+                          title: const Text('Upload KeePass DB (.kdbx / .xml / .csv)', style: TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text('${_kdbxDbs.length} DB(s) • ${_credentials.length} credentials'),
+                          trailing: FilledButton(onPressed: _uploadKeepassDialog, child: const Text('Upload')),
+                        ),
                       ),
-                    );
-                  },
-                ),
-          _totps.isEmpty
-              ? const Center(child: Text('No 2FAuth TOTP tokens yet.'))
-              : ListView.builder(
-                  itemCount: _totps.length,
-                  itemBuilder: (_, i) {
-                    final item = _totps[i];
-                    final period = (item['period'] as int?) ?? 30;
-                    final code = TotpEngine.generateCode(
-                      secretBase32: item['secret_base32'] as String,
-                      digits: (item['digits'] as int?) ?? 6,
-                      period: period,
-                      algorithm: (item['algorithm'] as String?) ?? 'SHA1',
-                    );
-                    final rem = TotpEngine.remainingSeconds(period: period);
-                    return ListTile(
-                      leading: CircleAvatar(child: Text('${rem}s')),
-                      title: Text('${item['issuer']} (${item['account']})'),
-                      subtitle: Text(code, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 2)),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.copy),
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: code));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('TOTP code copied')),
+                      if (_kdbxDbs.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        ..._kdbxDbs.map((db) => Card(
+                              child: ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.storage, color: Color(0xFF0EA5E9)),
+                                title: Text('${db['filename']} (${db['format']})'),
+                                subtitle: Text('${db['version_info']} • ${db['entry_count']} entries • ${(db['sha256_hash'] as String).substring(0, 12)}...'),
+                                trailing: IconButton(
+                                  icon: const Icon(Icons.delete_outline, size: 18),
+                                  onPressed: () async {
+                                    await _repo.deleteById('kdbx_databases', db['id']);
+                                    await _load();
+                                  },
+                                ),
+                              ),
+                            )),
+                      ],
+                      const SizedBox(height: 6),
+                      if (_credentials.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: Text('No saved credentials in unified DB.')),
+                        )
+                      else
+                        ..._credentials.map((item) => Card(
+                              child: ListTile(
+                                leading: const Icon(Icons.key),
+                                title: Text(item['title'] as String),
+                                subtitle: Text('${item['username']} • ${item['category'] ?? 'General'}'),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.copy),
+                                      onPressed: () {
+                                        Clipboard.setData(ClipboardData(text: item['secret'] as String));
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Secret copied to clipboard')),
+                                        );
+                                      },
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline),
+                                      onPressed: () async {
+                                        await _repo.deleteById('vault_credentials', item['id']);
+                                        await _load();
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )),
+                    ],
+                  )
+                : (_totps.isEmpty
+                    ? const Center(child: Text('No 2FAuth TOTP tokens yet.'))
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(14),
+                        itemCount: _totps.length,
+                        itemBuilder: (_, i) {
+                          final item = _totps[i];
+                          final period = (item['period'] as int?) ?? 30;
+                          final code = TotpEngine.generateCode(
+                            secretBase32: item['secret_base32'] as String,
+                            digits: (item['digits'] as int?) ?? 6,
+                            period: period,
+                            algorithm: (item['algorithm'] as String?) ?? 'SHA1',
+                          );
+                          final rem = TotpEngine.remainingSeconds(period: period);
+                          return Card(
+                            child: ListTile(
+                              leading: CircleAvatar(child: Text('${rem}s')),
+                              title: Text('${item['issuer']} (${item['account']})'),
+                              subtitle: Text(code, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: 2)),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.copy),
+                                onPressed: () {
+                                  Clipboard.setData(ClipboardData(text: code));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('TOTP code copied')),
+                                  );
+                                },
+                              ),
+                            ),
                           );
                         },
-                      ),
-                    );
-                  },
-                ),
+                      )),
+          ),
         ],
       ),
     );
