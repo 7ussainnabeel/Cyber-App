@@ -39,6 +39,7 @@ const List<ServiceEntry> kServiceCatalog = [
   // Identity, Passwords & MFA
   ServiceEntry(id: 'vaultwarden', name: 'Vaultwarden', category: 'Identity & Vault', upstreamUrl: 'https://github.com/dani-garcia/vaultwarden', executionMode: 'hybrid', notes: 'Local vault + remote Bitwarden sync'),
   ServiceEntry(id: 'bitwarden', name: 'Bitwarden Server', category: 'Identity & Vault', upstreamUrl: 'https://github.com/bitwarden/server.git', executionMode: 'remote_api', notes: 'Enterprise Bitwarden server'),
+  ServiceEntry(id: 'bitwarden_clients', name: 'Bitwarden Clients', category: 'Identity & Vault', upstreamUrl: 'https://github.com/bitwarden/clients.git', executionMode: 'hybrid', notes: 'Bitwarden client reference & autofill'),
   ServiceEntry(id: 'passbolt', name: 'Passbolt', category: 'Identity & Vault', upstreamUrl: 'https://github.com/Passbolt/passbolt_api', executionMode: 'remote_api', notes: 'Team password manager'),
   ServiceEntry(id: 'psono', name: 'Psono', category: 'Identity & Vault', upstreamUrl: 'https://github.com/psono', executionMode: 'remote_api', notes: 'Password manager'),
   ServiceEntry(id: 'authentik', name: 'Authentik', category: 'Identity & Vault', upstreamUrl: 'https://github.com/goauthentik/authentik', executionMode: 'remote_api', notes: 'OIDC/SAML SSO & MFA'),
@@ -75,13 +76,19 @@ const List<ServiceEntry> kServiceCatalog = [
   ServiceEntry(id: 'bitchat_android', name: 'BitChat (Android)', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/permissionlesstech/bitchat-android', executionMode: 'local_native', notes: 'BLE mesh messaging (Android)'),
   ServiceEntry(id: 'dolphy', name: 'Dolphy App', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/unvoiddd/Dolphy-App', executionMode: 'local_native', notes: 'Android hardware & wireless lab'),
   ServiceEntry(id: 'mattermost', name: 'Mattermost', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/mattermost/mattermost', executionMode: 'remote_api', notes: 'Team messaging'),
+  ServiceEntry(id: 'mattermost_mobile', name: 'Mattermost Mobile', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/mattermost/mattermost-mobile', executionMode: 'hybrid', notes: 'Mobile team messaging client reference'),
   ServiceEntry(id: 'zulip', name: 'Zulip', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/zulip/zulip', executionMode: 'remote_api', notes: 'Threaded chat'),
+  ServiceEntry(id: 'zulip_mobile', name: 'Zulip Mobile', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/zulip/zulip-mobile', executionMode: 'hybrid', notes: 'Mobile threaded chat reference'),
   ServiceEntry(id: 'synapse', name: 'Matrix Synapse', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/element-hq/synapse', executionMode: 'remote_api', notes: 'Federated E2EE messaging'),
+  ServiceEntry(id: 'element_android', name: 'Element Android', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/element-hq/element-android', executionMode: 'hybrid', notes: 'Android Matrix E2EE client reference'),
+  ServiceEntry(id: 'element_x_ios', name: 'Element X iOS', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/element-hq/element-x-ios', executionMode: 'hybrid', notes: 'iOS Matrix E2EE client reference'),
   ServiceEntry(id: 'nextcloud_talk', name: 'Nextcloud Talk', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/nextcloud/spreed', executionMode: 'remote_api', notes: 'Audio/video & chat'),
   ServiceEntry(id: 'rocketchat', name: 'Rocket.Chat', category: 'Comms & Hardware', upstreamUrl: 'https://github.com/RocketChat/Rocket.Chat', executionMode: 'remote_api', notes: 'Team communication'),
 
   // Knowledge, Docs, Diagrams & Privacy
   ServiceEntry(id: 'nomad', name: 'Project NOMAD', category: 'Knowledge & Docs', upstreamUrl: 'https://github.com/Crosstalk-Solutions/project-nomad', executionMode: 'hybrid', notes: 'Offline knowledge resources'),
+  ServiceEntry(id: 'kiwix', name: 'Kiwix', category: 'Knowledge & Docs', upstreamUrl: 'https://github.com/kiwix/kiwix-tools', executionMode: 'hybrid', notes: 'Offline ZIM archive & Wikipedia reader'),
+  ServiceEntry(id: 'kolibri', name: 'Kolibri', category: 'Knowledge & Docs', upstreamUrl: 'https://github.com/learningequality/kolibri', executionMode: 'hybrid', notes: 'Offline-first educational learning platform'),
   ServiceEntry(id: 'bookstack', name: 'BookStack', category: 'Knowledge & Docs', upstreamUrl: 'https://github.com/BookStackApp/BookStack', executionMode: 'remote_api', notes: 'Structured wiki'),
   ServiceEntry(id: 'wikijs', name: 'Wiki.js', category: 'Knowledge & Docs', upstreamUrl: 'https://github.com/requarks/wiki', executionMode: 'remote_api', notes: 'Markdown wiki'),
   ServiceEntry(id: 'docmost', name: 'Docmost', category: 'Knowledge & Docs', upstreamUrl: 'https://github.com/docmost/docmost', executionMode: 'remote_api', notes: 'Collaborative docs'),

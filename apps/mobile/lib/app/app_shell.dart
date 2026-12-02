@@ -69,6 +69,94 @@ class _DashboardHomeState extends State<_DashboardHome> {
     _refresh();
   }
 
+  Future<void> _openServerSyncSheet() async {
+    final urlCtrl = TextEditingController(text: ServerConfig.baseUrl);
+    final userCtrl = TextEditingController(text: ServerConfig.username ?? '');
+    final passCtrl = TextEditingController();
+    String statusMsg = ServerConfig.jwtToken != null
+        ? 'Authenticated as ${ServerConfig.username}'
+        : 'Not authenticated (local SQLite active)';
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Control Plane & Outbox Sync', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              TextField(controller: urlCtrl, decoration: const InputDecoration(labelText: 'Server Base URL', isDense: true)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: TextField(controller: userCtrl, decoration: const InputDecoration(labelText: 'Username', isDense: true))),
+                  const SizedBox(width: 8),
+                  Expanded(child: TextField(controller: passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Password', isDense: true))),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(statusMsg, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        try {
+                          await SyncClient.instance.authenticate(
+                            baseUrl: urlCtrl.text.trim(),
+                            username: userCtrl.text.trim(),
+                            password: passCtrl.text,
+                          );
+                          setSheetState(() => statusMsg = 'Signed in as ${userCtrl.text.trim()}');
+                          _refresh();
+                        } catch (e) {
+                          setSheetState(() => statusMsg = 'Auth error: $e');
+                        }
+                      },
+                      child: const Text('Sign In'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        final token = ServerConfig.jwtToken;
+                        if (token == null) {
+                          setSheetState(() => statusMsg = 'Sign in first before syncing');
+                          return;
+                        }
+                        try {
+                          final count = await SyncClient.instance.syncIfOnline(
+                            baseUrl: urlCtrl.text.trim(),
+                            jwtToken: token,
+                            deviceId: 'flutter-mobile',
+                          );
+                          setSheetState(() => statusMsg = 'Synced $count pending outbox item(s)');
+                          _refresh();
+                        } catch (e) {
+                          setSheetState(() => statusMsg = 'Sync error: $e');
+                        }
+                      },
+                      child: const Text('Sync Outbox'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    urlCtrl.dispose();
+    userCtrl.dispose();
+    passCtrl.dispose();
+  }
+
   Future<void> _refresh() async {
     final c = await UnifiedRepository.instance.getDashboardCounts();
     final online = await SyncClient.instance.isServerReachable();
@@ -110,6 +198,11 @@ class _DashboardHomeState extends State<_DashboardHome> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.sync_lock, color: cyan),
+            tooltip: 'Server & Sync',
+            onPressed: _openServerSyncSheet,
+          ),
           IconButton(icon: const Icon(Icons.refresh, color: cyan), onPressed: _refresh),
         ],
       ),

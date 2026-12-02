@@ -4,7 +4,9 @@
 class ServerConfig {
   ServerConfig._();
 
-  static const String baseUrl = 'http://localhost:3000';
-  static const String healthEndpoint = '$baseUrl/health';
-  static const String syncPushEndpoint = '$baseUrl/api/v1/sync/push';
+  static String baseUrl = 'http://localhost:3000';
+  static String? jwtToken;
+  static String? username;
+  static String get healthEndpoint => '${baseUrl.replaceAll(RegExp(r'/$'), '')}/health';
+  static String get syncPushEndpoint => '${baseUrl.replaceAll(RegExp(r'/$'), '')}/api/v1/sync/push';
 }
