@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/database/unified_repository.dart';
+import 'kdbx_decryptor.dart';
 import 'totp_engine.dart';
 
 class VaultScreen extends StatefulWidget {
@@ -176,6 +177,8 @@ class _VaultScreenState extends State<VaultScreen> {
       String format = 'CSV';
       String versionInfo = 'KeePass Export';
 
+      String? savedPath = mode == 'browse' && pathCtrl.text.trim().isNotEmpty ? pathCtrl.text.trim() : null;
+
       // Check binary KDBX magic bytes: 03 D9 A2 9A
       if (rawBytes.length >= 12 &&
           rawBytes[0] == 0x03 &&
@@ -186,28 +189,27 @@ class _VaultScreenState extends State<VaultScreen> {
         final minor = rawBytes[8] | (rawBytes[9] << 8);
         final major = rawBytes[10] | (rawBytes[11] << 8);
         versionInfo = 'KDBX v$major.$minor (Encrypted Binary)';
+        if (savedPath == null) {
+          final localCopy = File('${Directory.systemTemp.path}/kdbx_${digest.substring(0, 12)}.kdbx');
+          await localCopy.writeAsBytes(rawBytes, flush: true);
+          savedPath = localCopy.path;
+        }
       } else if (textContent.contains('<KeePassFile>') || textContent.contains('<Entry>')) {
         format = 'KeePass XML';
         versionInfo = 'KeePass 2.x XML';
-        final entryRegex = RegExp(r'<Entry>([\s\S]*?)<\/Entry>');
-        final kvRegex = RegExp(r'<String>\s*<Key>([^<]+)<\/Key>\s*<Value[^>]*>([^<]*)<\/Value>\s*<\/String>');
-        for (final m in entryRegex.allMatches(textContent)) {
-          final fields = <String, String>{};
-          for (final kv in kvRegex.allMatches(m.group(1) ?? '')) {
-            fields[kv.group(1)!] = kv.group(2)!;
-          }
-          if ((fields['Title'] ?? '').isNotEmpty || (fields['UserName'] ?? '').isNotEmpty) {
-            await _repo.insertRow('vault_credentials', {
-              'title': fields['Title'] ?? 'KeePass Entry',
-              'username': fields['UserName'] ?? '',
-              'secret': fields['Password'] ?? '',
-              'url': fields['URL'] ?? '',
-              'category': 'KeePassXC',
-              'created_at': now,
-              'updated_at': now,
-            });
-            importedCount++;
-          }
+        final entries = KdbxDecryptor.parseXmlEntries(textContent);
+        for (final e in entries) {
+          await _repo.insertRow('vault_credentials', {
+            'title': e.title,
+            'username': e.username,
+            'secret': e.password,
+            'url': e.url,
+            'notes': e.notes,
+            'category': 'KeePassXC',
+            'created_at': now,
+            'updated_at': now,
+          });
+          importedCount++;
         }
       } else {
         // CSV import: Title,Username,Password,URL
@@ -230,19 +232,25 @@ class _VaultScreenState extends State<VaultScreen> {
         }
       }
 
-      await _repo.insertRow('kdbx_databases', {
+      final dbRowId = await _repo.insertRow('kdbx_databases', {
         'filename': filename,
         'format': format,
         'version_info': versionInfo,
         'entry_count': importedCount,
         'size_bytes': rawBytes.length,
         'sha256_hash': digest,
-        'file_path': mode == 'file' ? pathCtrl.text.trim() : null,
+        'file_path': savedPath,
         'imported_at': now,
       });
 
       await _load();
-      if (mounted) {
+      if (format == 'KDBX' && mounted) {
+        await _unlockKdbxDialog(
+          filename: filename,
+          bytes: Uint8List.fromList(rawBytes),
+          dbRowId: dbRowId,
+        );
+      } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Imported $filename ($format • $importedCount entries)')),
         );
@@ -250,6 +258,100 @@ class _VaultScreenState extends State<VaultScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('KeePass import failed: $e')));
+      }
+    }
+  }
+
+  Future<void> _unlockKdbxDialog({
+    required String filename,
+    required Uint8List bytes,
+    int? dbRowId,
+  }) async {
+    final passCtrl = TextEditingController();
+    bool obscure = true;
+    String? errorMsg;
+    bool unlocking = false;
+
+    final unlockedEntries = await showDialog<List<KdbxEntry>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text('Unlock $filename'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Enter Master Password to decrypt KeePass entries:', style: TextStyle(fontSize: 12.5)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: passCtrl,
+                obscureText: obscure,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Master Password',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    icon: Icon(obscure ? Icons.visibility : Icons.visibility_off),
+                    onPressed: () => setDlgState(() => obscure = !obscure),
+                  ),
+                ),
+              ),
+              if (errorMsg != null) ...[
+                const SizedBox(height: 8),
+                Text(errorMsg!, style: const TextStyle(color: Color(0xFFFF4D5A), fontSize: 12)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, null), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: unlocking
+                  ? null
+                  : () {
+                      setDlgState(() {
+                        unlocking = true;
+                        errorMsg = null;
+                      });
+                      try {
+                        final entries = KdbxDecryptor.decryptKdbx(bytes, passCtrl.text);
+                        Navigator.pop(ctx, entries);
+                      } catch (e) {
+                        setDlgState(() {
+                          unlocking = false;
+                          errorMsg = e.toString().replaceFirst('FormatException: ', '');
+                        });
+                      }
+                    },
+              child: Text(unlocking ? 'Decrypting...' : 'Unlock'),
+            ),
+          ],
+        ),
+      ),
+    );
+    passCtrl.dispose();
+
+    if (unlockedEntries != null) {
+      final now = DateTime.now().toIso8601String();
+      for (final e in unlockedEntries) {
+        await _repo.insertRow('vault_credentials', {
+          'title': e.title,
+          'username': e.username,
+          'secret': e.password,
+          'url': e.url,
+          'notes': e.notes,
+          'category': 'KeePass ($filename)',
+          'created_at': now,
+          'updated_at': now,
+        });
+      }
+      if (dbRowId != null) {
+        await _repo.updateRow('kdbx_databases', {'entry_count': unlockedEntries.length}, 'id = ?', [dbRowId]);
+      }
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unlocked $filename • ${unlockedEntries.length} entries loaded')),
+        );
       }
     }
   }
@@ -388,9 +490,28 @@ class _VaultScreenState extends State<VaultScreen> {
                         ..._kdbxDbs.map((db) => Card(
                               child: ListTile(
                                 dense: true,
-                                leading: const Icon(Icons.storage, color: Color(0xFF0EA5E9)),
+                                leading: const Icon(Icons.lock_open, color: Color(0xFF0EA5E9)),
                                 title: Text('${db['filename']} (${db['format']})'),
-                                subtitle: Text('${db['version_info']} • ${db['entry_count']} entries • ${(db['sha256_hash'] as String).substring(0, 12)}...'),
+                                subtitle: Text('${db['version_info']} • ${db['entry_count']} entries • Tap to unlock'),
+                                onTap: () async {
+                                  final p = db['file_path'] as String?;
+                                  if (p == null || !await File(p).exists()) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('Original .kdbx file not found; please re-upload.')),
+                                      );
+                                    }
+                                    return;
+                                  }
+                                  final bytes = await File(p).readAsBytes();
+                                  if (context.mounted) {
+                                    await _unlockKdbxDialog(
+                                      filename: db['filename'] as String,
+                                      bytes: bytes,
+                                      dbRowId: db['id'] as int?,
+                                    );
+                                  }
+                                },
                                 trailing: IconButton(
                                   icon: const Icon(Icons.delete_outline, size: 18),
                                   onPressed: () async {
