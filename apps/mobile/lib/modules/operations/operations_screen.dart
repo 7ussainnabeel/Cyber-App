@@ -14,11 +14,18 @@ class _OperationsScreenState extends State<OperationsScreen> {
   final _repo = UnifiedRepository.instance;
   late String _section;
   List<Map<String, dynamic>> _assets = [];
+  List<Map<String, dynamic>> _rackCabinets = [];
   List<Map<String, dynamic>> _rackDevices = [];
   List<Map<String, dynamic>> _rackConnections = [];
   List<Map<String, dynamic>> _workItems = [];
   String _selectedRack = 'RACK-A1';
   String _ticketFilter = 'all';
+
+  int get _selectedRackUnits {
+    final found = _rackCabinets.where((r) => r['name'] == _selectedRack).toList();
+    if (found.isNotEmpty) return (found.first['units'] as int?) ?? 42;
+    return 42;
+  }
 
   @override
   void initState() {
@@ -29,16 +36,79 @@ class _OperationsScreenState extends State<OperationsScreen> {
 
   Future<void> _load() async {
     final assets = await _repo.listAll('it_assets', orderBy: 'id DESC');
+    final cabinets = await _repo.listAll('rack_cabinets', orderBy: 'units DESC, name ASC');
     final rackDevs = await _repo.listAll('rack_devices', orderBy: 'u_start DESC');
     final rackConns = await _repo.listAll('rack_connections', orderBy: 'id DESC');
     final work = await _repo.listAll('work_items', orderBy: 'id DESC');
     if (mounted) {
       setState(() {
         _assets = assets;
+        _rackCabinets = cabinets;
+        if (cabinets.isNotEmpty && !cabinets.any((c) => c['name'] == _selectedRack)) {
+          _selectedRack = cabinets.first['name'] as String;
+        }
         _rackDevices = rackDevs;
         _rackConnections = rackConns;
         _workItems = work;
       });
+    }
+  }
+
+  Future<void> _addRackCabinetDialog() async {
+    final nameCtrl = TextEditingController();
+    final locCtrl = TextEditingController(text: 'Server Room');
+    int units = 24;
+    String rackType = '4-Post Cabinet';
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Create New Rack'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Rack Name (e.g. EDGE-12U)')),
+                DropdownButtonFormField<int>(
+                  initialValue: units,
+                  items: const [6, 9, 12, 16, 18, 24, 32, 36, 42, 45, 48]
+                      .map((u) => DropdownMenuItem(value: u, child: Text('${u}U')))
+                      .toList(),
+                  onChanged: (v) => setDlgState(() => units = v ?? units),
+                  decoration: const InputDecoration(labelText: 'Rack Height (U)'),
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: rackType,
+                  items: const ['4-Post Cabinet', '2-Post Open Frame', 'Wall Cabinet', 'Home Lab', 'PoE NVR Cabinet']
+                      .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                      .toList(),
+                  onChanged: (v) => setDlgState(() => rackType = v ?? rackType),
+                  decoration: const InputDecoration(labelText: 'Enclosure Type'),
+                ),
+                TextField(controller: locCtrl, decoration: const InputDecoration(labelText: 'Location')),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create Rack')),
+          ],
+        ),
+      ),
+    );
+
+    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
+      final newName = nameCtrl.text.trim();
+      await _repo.insertRow('rack_cabinets', {
+        'name': newName,
+        'units': units,
+        'rack_type': rackType,
+        'location': locCtrl.text.trim(),
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      _selectedRack = newName;
+      await _load();
     }
   }
 
@@ -93,20 +163,32 @@ class _OperationsScreenState extends State<OperationsScreen> {
     }
   }
 
-  Future<void> _mountRackDeviceDialog({int initialU = 42}) async {
+  Future<void> _mountRackDeviceDialog({int? initialU}) async {
+    final rackUnits = _selectedRackUnits;
     final tagCtrl = TextEditingController();
     final nameCtrl = TextEditingController();
     final wattsCtrl = TextEditingController(text: '250');
     final portsCtrl = TextEditingController(text: '24');
-    int uStart = initialU;
+    int uStart = (initialU ?? rackUnits).clamp(1, rackUnits);
     int uHeight = 1;
     String deviceType = 'switch';
+    String? errorMsg;
+
+    final existingDevs = _rackDevices.where((d) => d['rack_name'] == _selectedRack).toList();
+    final occupiedSlots = <int>{};
+    for (final d in existingDevs) {
+      final s = (d['u_start'] as int?) ?? 1;
+      final h = (d['u_height'] as int?) ?? 1;
+      for (var u = s; u > s - h && u >= 1; u--) {
+        occupiedSlots.add(u);
+      }
+    }
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: Text('Rackline: Mount in $_selectedRack'),
+          title: Text('Mount in $_selectedRack'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -126,10 +208,16 @@ class _OperationsScreenState extends State<OperationsScreen> {
                     Expanded(
                       child: DropdownButtonFormField<int>(
                         initialValue: uStart,
-                        items: List.generate(42, (i) => 42 - i)
-                            .map((u) => DropdownMenuItem(value: u, child: Text('U$u')))
+                        items: List.generate(rackUnits, (i) => rackUnits - i)
+                            .map((u) => DropdownMenuItem(
+                                  value: u,
+                                  child: Text(occupiedSlots.contains(u) ? 'U$u (used)' : 'U$u'),
+                                ))
                             .toList(),
-                        onChanged: (v) => setDlgState(() => uStart = v ?? uStart),
+                        onChanged: (v) => setDlgState(() {
+                          uStart = v ?? uStart;
+                          errorMsg = null;
+                        }),
                         decoration: const InputDecoration(labelText: 'Top U-Slot'),
                       ),
                     ),
@@ -140,7 +228,10 @@ class _OperationsScreenState extends State<OperationsScreen> {
                         items: [1, 2, 3, 4, 6, 8]
                             .map((h) => DropdownMenuItem(value: h, child: Text('${h}U')))
                             .toList(),
-                        onChanged: (v) => setDlgState(() => uHeight = v ?? uHeight),
+                        onChanged: (v) => setDlgState(() {
+                          uHeight = v ?? uHeight;
+                          errorMsg = null;
+                        }),
                         decoration: const InputDecoration(labelText: 'Height'),
                       ),
                     ),
@@ -165,12 +256,36 @@ class _OperationsScreenState extends State<OperationsScreen> {
                     ),
                   ],
                 ),
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(errorMsg!, style: const TextStyle(color: Color(0xFFFF4D5A), fontSize: 12)),
+                ],
               ],
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mount')),
+            FilledButton(
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty) {
+                  setDlgState(() => errorMsg = 'Device name is required.');
+                  return;
+                }
+                final bottomU = uStart - uHeight + 1;
+                if (bottomU < 1) {
+                  setDlgState(() => errorMsg = '${uHeight}U at U$uStart exceeds rack bottom (U1).');
+                  return;
+                }
+                for (var u = uStart; u >= bottomU; u--) {
+                  if (occupiedSlots.contains(u)) {
+                    setDlgState(() => errorMsg = 'Slot U$u is already occupied in $_selectedRack.');
+                    return;
+                  }
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Mount'),
+            ),
           ],
         ),
       ),
@@ -202,13 +317,19 @@ class _OperationsScreenState extends State<OperationsScreen> {
     }
   }
 
-  Future<void> _addConnectionDialog() async {
+  Future<void> _addConnectionDialog({String? prefillSource}) async {
     final rackDevs = _rackDevices.where((d) => d['rack_name'] == _selectedRack).toList();
-    final devNames = rackDevs.map((d) => d['device_name'] as String).toList();
-    final srcCtrl = TextEditingController(text: devNames.isNotEmpty ? devNames.first : '');
+    final devNames = rackDevs.map((d) => d['device_name'] as String).toSet().toList();
+    String selectedSrc = prefillSource != null && devNames.contains(prefillSource)
+        ? prefillSource
+        : (devNames.isNotEmpty ? devNames.first : '');
+    String selectedDst = devNames.length > 1
+        ? devNames.firstWhere((n) => n != selectedSrc, orElse: () => devNames.last)
+        : (devNames.isNotEmpty ? devNames.first : '');
+    final srcCtrl = TextEditingController(text: selectedSrc);
     final srcPortCtrl = TextEditingController(text: 'eth0 / Gi1/0/1');
-    final dstCtrl = TextEditingController(text: devNames.length > 1 ? devNames[1] : '');
-    final dstPortCtrl = TextEditingController(text: 'eth1 / SFP+1');
+    final dstCtrl = TextEditingController(text: selectedDst);
+    final dstPortCtrl = TextEditingController(text: 'SFP+1');
     final vlanCtrl = TextEditingController(text: 'VLAN 10');
     String cableType = 'Cat6A';
 
@@ -216,14 +337,45 @@ class _OperationsScreenState extends State<OperationsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: Text('Add Cable Connection ($_selectedRack)'),
+          title: Text('Add Cable Link ($_selectedRack)'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: srcCtrl, decoration: const InputDecoration(labelText: 'Source Device')),
+                if (devNames.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedSrc,
+                    items: devNames.map((n) => DropdownMenuItem(value: n, child: Text(n))).toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        setDlgState(() {
+                          selectedSrc = v;
+                          srcCtrl.text = v;
+                        });
+                      }
+                    },
+                    decoration: const InputDecoration(labelText: 'Source Device'),
+                  )
+                else
+                  TextField(controller: srcCtrl, decoration: const InputDecoration(labelText: 'Source Device')),
                 TextField(controller: srcPortCtrl, decoration: const InputDecoration(labelText: 'Source Port')),
-                TextField(controller: dstCtrl, decoration: const InputDecoration(labelText: 'Target Device')),
+                const SizedBox(height: 6),
+                if (devNames.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedDst,
+                    items: devNames.map((n) => DropdownMenuItem(value: n, child: Text(n))).toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        setDlgState(() {
+                          selectedDst = v;
+                          dstCtrl.text = v;
+                        });
+                      }
+                    },
+                    decoration: const InputDecoration(labelText: 'Target Device'),
+                  )
+                else
+                  TextField(controller: dstCtrl, decoration: const InputDecoration(labelText: 'Target Device')),
                 TextField(controller: dstPortCtrl, decoration: const InputDecoration(labelText: 'Target Port')),
                 DropdownButtonFormField<String>(
                   initialValue: cableType,
@@ -329,12 +481,13 @@ class _OperationsScreenState extends State<OperationsScreen> {
   }
 
   Widget _buildRacklineTab() {
+    final rackUnits = _selectedRackUnits;
     final devs = _rackDevices.where((d) => d['rack_name'] == _selectedRack).toList();
     final conns = _rackConnections.where((c) => c['rack_name'] == _selectedRack).toList();
     final totalWatts = devs.fold<int>(0, (sum, d) => sum + ((d['power_watts'] as int?) ?? 0));
     final usedUnits = devs.fold<int>(0, (sum, d) => sum + ((d['u_height'] as int?) ?? 1));
 
-    // Map each U-slot (1..42) to the mounted device occupying it
+    // Map each U-slot (1..rackUnits) to the mounted device occupying it
     final Map<int, Map<String, dynamic>> slotOwner = {};
     for (final d in devs) {
       final start = (d['u_start'] as int?) ?? 1;
@@ -343,6 +496,12 @@ class _OperationsScreenState extends State<OperationsScreen> {
         slotOwner[u] = d;
       }
     }
+
+    final rackItems = _rackCabinets.isNotEmpty
+        ? _rackCabinets
+        : [
+            {'name': 'RACK-A1', 'units': 42, 'rack_type': 'Datacenter 4-Post'},
+          ];
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -359,17 +518,25 @@ class _OperationsScreenState extends State<OperationsScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: DropdownButton<String>(
-                        value: _selectedRack,
+                        value: rackItems.any((r) => r['name'] == _selectedRack) ? _selectedRack : rackItems.first['name'] as String,
                         isExpanded: true,
-                        items: const ['RACK-A1', 'RACK-A2', 'RACK-DMZ']
-                            .map((r) => DropdownMenuItem(value: r, child: Text('Rackline: $r (42U)')))
+                        items: rackItems
+                            .map((r) => DropdownMenuItem(
+                                  value: r['name'] as String,
+                                  child: Text('${r['name']} (${r['units']}U • ${r['rack_type']})', overflow: TextOverflow.ellipsis),
+                                ))
                             .toList(),
                         onChanged: (v) {
                           if (v != null) setState(() => _selectedRack = v);
                         },
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
+                    IconButton(
+                      icon: const Icon(Icons.add_circle_outline, color: Color(0xFF0EA5E9)),
+                      tooltip: 'New Rack',
+                      onPressed: _addRackCabinetDialog,
+                    ),
                     FilledButton.icon(
                       onPressed: () => _mountRackDeviceDialog(),
                       icon: const Icon(Icons.add_box, size: 18),
@@ -379,7 +546,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${devs.length} devices • $usedUnits/42U used • ${totalWatts}W draw • ${conns.length} cable links',
+                  '${devs.length} devices • $usedUnits/${rackUnits}U used • ${totalWatts}W draw • ${conns.length} cable links',
                   style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                 ),
               ],
@@ -387,22 +554,67 @@ class _OperationsScreenState extends State<OperationsScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        // 42U Visual Rack Elevation Diagram
+        // Dynamic U-Height Visual Rack Elevation Diagram
         Card(
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('42U RACK ELEVATION DIAGRAM', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+                Text('${rackUnits}U RACK ELEVATION DIAGRAM', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
                 const SizedBox(height: 8),
-                ...List.generate(42, (idx) {
-                  final u = 42 - idx;
+                ...List.generate(rackUnits, (idx) {
+                  final u = rackUnits - idx;
                   final dev = slotOwner[u];
                   final isTopOfDevice = dev != null && dev['u_start'] == u;
                   final color = dev != null ? _hexToColor((dev['color_hex'] as String?) ?? '#0EA5E9') : const Color(0xFF1E2B3E);
                   return InkWell(
-                    onTap: dev == null ? () => _mountRackDeviceDialog(initialU: u) : null,
+                    onTap: dev == null
+                        ? () => _mountRackDeviceDialog(initialU: u)
+                        : () => showModalBottomSheet<void>(
+                              context: context,
+                              builder: (ctx) => Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text('${dev['device_name']} (${dev['asset_tag']})',
+                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Slot: U${dev['u_start']} (${dev['u_height']}U) • Type: ${(dev['device_type'] as String).toUpperCase()} • ${dev['ports_count']} ports • ${dev['power_watts']}W',
+                                      style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: FilledButton.icon(
+                                            onPressed: () {
+                                              Navigator.pop(ctx);
+                                              _addConnectionDialog(prefillSource: dev['device_name'] as String);
+                                            },
+                                            icon: const Icon(Icons.add_link),
+                                            label: const Text('Connect Cable'),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        OutlinedButton.icon(
+                                          onPressed: () async {
+                                            Navigator.pop(ctx);
+                                            await _repo.deleteById('rack_devices', dev['id']);
+                                            await _load();
+                                          },
+                                          icon: const Icon(Icons.delete_outline, color: Color(0xFFFF4D5A)),
+                                          label: const Text('Unmount'),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                     child: Container(
                       height: 22,
                       margin: const EdgeInsets.only(bottom: 2),
@@ -578,7 +790,7 @@ class _OperationsScreenState extends State<OperationsScreen> {
   @override
   Widget build(BuildContext context) {
     final title = switch (_section) {
-      'rackline' => 'Rackline 42U & Cabling',
+      'rackline' => 'Rackline & Cabling',
       'tickets' => 'Tickets & Tasks',
       _ => 'IT Assets & Inventory',
     };

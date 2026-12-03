@@ -10,7 +10,7 @@ class UnifiedDatabase {
   static final UnifiedDatabase instance = UnifiedDatabase._();
 
   static const _dbName = 'unified_platform.db';
-  static const _dbVersion = 2;
+  static const _dbVersion = 3;
 
   Database? _db;
 
@@ -38,6 +38,40 @@ class UnifiedDatabase {
     if (oldVersion < 2) {
       await _createV2Tables(db);
       await _seedInitialRackline(db);
+    }
+    if (oldVersion < 3) {
+      await _createV3Tables(db);
+      await _seedRackCabinets(db);
+    }
+  }
+
+  Future<void> _createV3Tables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS rack_cabinets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        units INTEGER NOT NULL DEFAULT 42,
+        rack_type TEXT NOT NULL DEFAULT '4-Post Cabinet',
+        location TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<void> _seedRackCabinets(Database db) async {
+    final existing = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM rack_cabinets')) ?? 0;
+    if (existing > 0) return;
+    final now = DateTime.now().toIso8601String();
+    final racks = [
+      {'name': 'RACK-A1', 'units': 42, 'rack_type': 'Datacenter 4-Post', 'location': 'DC Row A', 'created_at': now},
+      {'name': 'RACK-A2', 'units': 24, 'rack_type': 'Half Rack', 'location': 'DC Row A', 'created_at': now},
+      {'name': 'OFFICE-18U', 'units': 18, 'rack_type': 'Small Business', 'location': 'HQ Floor 2', 'created_at': now},
+      {'name': 'HOMELAB-16U', 'units': 16, 'rack_type': 'DIY Open Frame', 'location': 'Lab', 'created_at': now},
+      {'name': 'SECURITY-12U', 'units': 12, 'rack_type': 'PoE NVR Cabinet', 'location': 'IDF-1', 'created_at': now},
+      {'name': 'CLOSET-9U', 'units': 9, 'rack_type': 'Wall Cabinet', 'location': 'Branch Closet', 'created_at': now},
+    ];
+    for (final r in racks) {
+      await db.insert('rack_cabinets', r, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
   }
 
@@ -242,8 +276,10 @@ class UnifiedDatabase {
     ''');
 
     await _createV2Tables(db);
+    await _createV3Tables(db);
     await _seedInitialKnowledge(db);
     await _seedInitialRackline(db);
+    await _seedRackCabinets(db);
   }
 
   Future<void> _seedInitialRackline(Database db) async {

@@ -22,34 +22,48 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
 
-  void _openModule(int idx) {
-    if (idx <= 4) {
-      setState(() => _index = idx);
-      return;
-    }
-    final Widget screen = switch (idx) {
-      5 => const ApiStudioScreen(),
-      6 => const KnowledgeScreen(),
-      7 => HardwareAndServicesScreen(
+  void _pushScreen(Widget screen) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  }
+
+  void _openModuleIndex(int idx) {
+    switch (idx) {
+      case 0:
+      case 1:
+      case 2:
+      case 3:
+        setState(() => _index = idx);
+        break;
+      case 4:
+        _pushScreen(const ItToolsScreen());
+        break;
+      case 5:
+        _pushScreen(const ApiStudioScreen());
+        break;
+      case 6:
+        _pushScreen(const KnowledgeScreen());
+        break;
+      case 7:
+        _pushScreen(HardwareAndServicesScreen(
           onOpenModule: (target) {
             Navigator.of(context).pop();
-            _openModule(target);
+            _openModuleIndex(target);
           },
-        ),
-      8 => const CommsAiScreen(),
-      _ => const SecurityScreen(),
-    };
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+        ));
+        break;
+      case 8:
+        _pushScreen(const CommsAiScreen());
+        break;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _DashboardHome(onNavigate: _openModule),
-      const SecurityScreen(),
+      _DashboardHome(onSwitchTab: (i) => setState(() => _index = i), onPush: _pushScreen, onOpenModule: _openModuleIndex),
+      const SecurityScreen(initialSection: 'nmap'),
       const VaultScreen(),
-      const OperationsScreen(),
-      const ItToolsScreen(),
+      const OperationsScreen(initialSection: 'rackline'),
     ];
 
     return Scaffold(
@@ -58,20 +72,32 @@ class _AppShellState extends State<AppShell> {
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.radar), label: 'SOC Hub'),
-          NavigationDestination(icon: Icon(Icons.security), label: 'Threat Ops'),
+          NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.security), label: 'Security'),
           NavigationDestination(icon: Icon(Icons.enhanced_encryption), label: 'Vault'),
-          NavigationDestination(icon: Icon(Icons.dns), label: 'DCIM/Ops'),
-          NavigationDestination(icon: Icon(Icons.terminal), label: 'IT-Tools'),
+          NavigationDestination(icon: Icon(Icons.dns), label: 'Ops'),
         ],
       ),
     );
   }
 }
 
+class _LaunchTile {
+  final String group;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _LaunchTile(this.group, this.title, this.subtitle, this.icon, this.color, this.onTap);
+}
+
 class _DashboardHome extends StatefulWidget {
-  final ValueChanged<int> onNavigate;
-  const _DashboardHome({required this.onNavigate});
+  final ValueChanged<int> onSwitchTab;
+  final ValueChanged<Widget> onPush;
+  final ValueChanged<int> onOpenModule;
+  const _DashboardHome({required this.onSwitchTab, required this.onPush, required this.onOpenModule});
 
   @override
   State<_DashboardHome> createState() => _DashboardHomeState();
@@ -80,11 +106,18 @@ class _DashboardHome extends StatefulWidget {
 class _DashboardHomeState extends State<_DashboardHome> {
   Map<String, int> _counts = {};
   bool _serverOnline = false;
+  final _searchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _refresh();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _openServerSyncSheet() async {
@@ -198,70 +231,63 @@ class _DashboardHomeState extends State<_DashboardHome> {
     const cyan = Color(0xFF00E5C3);
     const blue = Color(0xFF0EA5E9);
     const red = Color(0xFFFF4D5A);
+    const amber = Color(0xFFF59E0B);
     const muted = Color(0xFF7B8DA6);
 
-    final modules = [
-      ('RED/BLUE TEAM', 'Threat Ops & Nmap', '${_counts['security_findings'] ?? 0} findings', Icons.security, red, 1),
-      ('ZERO-TRUST', 'Vaults, KeePass & 2FA', '${(_counts['vault_credentials'] ?? 0) + (_counts['vault_totp'] ?? 0)} secrets', Icons.enhanced_encryption, cyan, 2),
-      ('DCIM / ITSM', 'Rackline & Tickets', '${(_counts['it_assets'] ?? 0) + (_counts['work_items'] ?? 0)} records', Icons.dns, blue, 3),
-      ('OFFLINE LAB', '86 IT-Tools Suite', 'All upstream tools', Icons.terminal, cyan, 4),
-      ('API / REST', 'API Studio', '${_counts['api_requests'] ?? 0} requests', Icons.http, blue, 5),
-      ('NOMAD DOCS', 'Runbooks & Knowledge', '${_counts['knowledge_items'] ?? 0} docs', Icons.menu_book, cyan, 6),
-      ('COMMS / AI', 'Chat, Ollama & Crypto', 'Mesh, AI & DNS', Icons.auto_awesome, cyan, 8),
-      ('73 MODULES', 'All Repos & NFC Lab', '${_counts['services'] ?? 0} modules', Icons.hub, blue, 7),
+    final tiles = [
+      _LaunchTile('Cybersecurity', 'Nmap Scanner', 'Port & service discovery', Icons.track_changes, red,
+          () => widget.onPush(const SecurityScreen(initialSection: 'nmap'))),
+      _LaunchTile('Cybersecurity', 'Authorized Probe', 'Full DNS/TLS/HTTP report', Icons.radar, red,
+          () => widget.onPush(const SecurityScreen(initialSection: 'probe'))),
+      _LaunchTile('Cybersecurity', 'Findings & TheHive', '${_counts['security_findings'] ?? 0} findings', Icons.shield, red,
+          () => widget.onPush(const SecurityScreen(initialSection: 'findings'))),
+      _LaunchTile('Cybersecurity', 'Gitleaks & MobSF', 'Secrets & mobile audit', Icons.bug_report, red,
+          () => widget.onPush(const SecurityScreen(initialSection: 'gitleaks'))),
+      _LaunchTile('Infrastructure & IT', 'Rackline 42U', 'Rack diagram & cabling', Icons.view_module, blue,
+          () => widget.onPush(const OperationsScreen(initialSection: 'rackline'))),
+      _LaunchTile('Infrastructure & IT', 'Tickets & Tasks', 'Support & incidents', Icons.confirmation_number, blue,
+          () => widget.onPush(const OperationsScreen(initialSection: 'tickets'))),
+      _LaunchTile('Infrastructure & IT', 'IT Assets', '${_counts['it_assets'] ?? 0} assets', Icons.dns, blue,
+          () => widget.onPush(const OperationsScreen(initialSection: 'assets'))),
+      _LaunchTile('Vault & Privacy', 'Vault & KeePass', '${_counts['vault_credentials'] ?? 0} credentials', Icons.enhanced_encryption, cyan,
+          () => widget.onSwitchTab(2)),
+      _LaunchTile('Vault & Privacy', 'age Crypto & DNS', 'Encrypt & Pi-hole DNS', Icons.lock, cyan,
+          () => widget.onPush(const CommsAiScreen(initialTab: 2))),
+      _LaunchTile('Developer, AI & Comms', '86 IT-Tools', 'All upstream utilities', Icons.terminal, amber,
+          () => widget.onPush(const ItToolsScreen())),
+      _LaunchTile('Developer, AI & Comms', 'API Studio', '${_counts['api_requests'] ?? 0} requests', Icons.http, blue,
+          () => widget.onPush(const ApiStudioScreen())),
+      _LaunchTile('Developer, AI & Comms', 'AI Assistant', 'Ollama & local RAG', Icons.auto_awesome, cyan,
+          () => widget.onPush(const CommsAiScreen(initialTab: 1))),
+      _LaunchTile('Developer, AI & Comms', 'Chat & BitChat', 'Team ops & BLE mesh', Icons.forum, cyan,
+          () => widget.onPush(const CommsAiScreen(initialTab: 0))),
+      _LaunchTile('Developer, AI & Comms', 'Knowledge & NOMAD', '${_counts['knowledge_items'] ?? 0} docs', Icons.menu_book, blue,
+          () => widget.onPush(const KnowledgeScreen())),
+      _LaunchTile('Developer, AI & Comms', 'All 73 Repos & NFC', '${_counts['services'] ?? 0} modules', Icons.hub, amber,
+          () => widget.onOpenModule(7)),
     ];
 
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final visible = q.isEmpty
+        ? tiles
+        : tiles.where((t) => '${t.group} ${t.title} ${t.subtitle}'.toLowerCase().contains(q)).toList();
+
+    final groups = <String>[];
+    for (final t in visible) {
+      if (!groups.contains(t.group)) groups.add(t.group);
+    }
+
     return Scaffold(
-      drawer: Drawer(
-        child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
-              const ListTile(
-                leading: Icon(Icons.shield_outlined, color: cyan),
-                title: Text('AEGIS // SECOPS', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('73-Repo Unified Mobile Platform'),
-              ),
-              const Divider(),
-              ...modules.map((m) => ListTile(
-                    leading: Icon(m.$4, color: m.$5),
-                    title: Text(m.$2),
-                    subtitle: Text(m.$3, style: const TextStyle(fontSize: 11.5)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onNavigate(m.$6);
-                    },
-                  )),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.sync_lock, color: cyan),
-                title: const Text('Server Connection & Sync'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _openServerSyncSheet();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
       appBar: AppBar(
         title: const Row(
           children: [
             Icon(Icons.shield_outlined, color: cyan, size: 20),
             SizedBox(width: 8),
-            Text(
-              'AEGIS // SECOPS',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.1),
-            ),
+            Text('AEGIS // SECOPS', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.0)),
           ],
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.sync_lock, color: cyan),
-            tooltip: 'Server & Web Sync',
-            onPressed: _openServerSyncSheet,
-          ),
+          IconButton(icon: const Icon(Icons.sync_lock, color: cyan), tooltip: 'Server & Web Sync', onPressed: _openServerSyncSheet),
           IconButton(icon: const Icon(Icons.refresh, color: cyan), onPressed: _refresh),
         ],
       ),
@@ -270,117 +296,108 @@ class _DashboardHomeState extends State<_DashboardHome> {
         child: ListView(
           padding: const EdgeInsets.all(14),
           children: [
+            // Clean Status Card
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: _serverOnline ? cyan : const Color(0xFFF59E0B),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _serverOnline ? 'CONTROL PLANE ONLINE' : 'AIR-GAPPED LOCAL DB MODE',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.9,
-                              color: cyan,
-                            ),
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: _openServerSyncSheet,
-                          icon: const Icon(Icons.sync, size: 16),
-                          label: const Text('Sync'),
-                        ),
-                      ],
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(color: _serverOnline ? cyan : amber, shape: BoxShape.circle),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _serverOnline ? ServerConfig.baseUrl : 'unified_platform.db (Local Offline SQLite)',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _serverOnline ? 'ONLINE • ${ServerConfig.baseUrl}' : 'OFFLINE • Local Encrypted SQLite',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            '${_counts['services'] ?? 0} repos • ${_counts['sync_pending'] ?? 0} pending sync',
+                            style: const TextStyle(fontSize: 11.5, color: muted),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${_counts['services'] ?? 0} unified modules • ${_counts['sync_pending'] ?? 0} pending outbox sync',
-                      style: const TextStyle(fontSize: 12, color: muted),
+                    FilledButton.tonalIcon(
+                      onPressed: _openServerSyncSheet,
+                      icon: const Icon(Icons.sync, size: 16),
+                      label: const Text('Sync'),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            const SizedBox(height: 10),
+            // Quick Filter
+            TextField(
+              controller: _searchCtrl,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Jump to tool (Nmap, Rackline, KeePass, AI, IT-Tools)...',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 14),
+            // Clean Grouped Flat Tiles
+            for (final group in groups) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8, top: 4),
+                child: Text(
+                  group.toUpperCase(),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.0, color: muted),
+                ),
+              ),
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 1.22,
+                childAspectRatio: 1.55,
+                children: visible
+                    .where((t) => t.group == group)
+                    .map((t) => InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: t.onTap,
+                          child: Card(
+                            margin: EdgeInsets.zero,
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Icon(t.icon, color: t.color, size: 22),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(t.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                                      Text(t.subtitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 11, color: muted)),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ))
+                    .toList(),
               ),
-              itemCount: modules.length,
-              itemBuilder: (context, idx) {
-                final m = modules[idx];
-                return InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => widget.onNavigate(m.$6),
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Icon(m.$4, color: m.$5, size: 22),
-                              Text(
-                                m.$1,
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.7,
-                                  color: m.$5,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                m.$2,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                m.$3,
-                                style: const TextStyle(fontSize: 11.5, color: muted),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+              const SizedBox(height: 12),
+            ],
           ],
         ),
       ),

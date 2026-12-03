@@ -25,16 +25,34 @@ import UniformTypeIdentifiers
     }
   }
 
-  private func presentDocumentPicker(result: @escaping FlutterResult) {
-    guard let root = window?.rootViewController else {
-      result(FlutterError(code: "NO_UI", message: "No root view controller", details: nil))
-      return
+  private func activeRootViewController() -> UIViewController? {
+    let sceneRoot = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+      .first(where: { $0.isKeyWindow })?.rootViewController
+    var top = sceneRoot ?? window?.rootViewController
+    while let presented = top?.presentedViewController {
+      top = presented
     }
-    pendingResult = result
-    let picker = UIDocumentPickerViewController(forOpeningContentTypes: [UTType.item], asCopy: true)
-    picker.delegate = self
-    picker.allowsMultipleSelection = false
-    root.present(picker, animated: true)
+    return top
+  }
+
+  private func presentDocumentPicker(result: @escaping FlutterResult) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self, let root = self.activeRootViewController() else {
+        result(FlutterError(code: "NO_UI", message: "No active root view controller", details: nil))
+        return
+      }
+      if self.pendingResult != nil {
+        result(FlutterError(code: "BUSY", message: "Document picker already open", details: nil))
+        return
+      }
+      self.pendingResult = result
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [UTType.data, UTType.item], asCopy: true)
+      picker.delegate = self
+      picker.allowsMultipleSelection = false
+      root.present(picker, animated: true)
+    }
   }
 
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
@@ -43,6 +61,10 @@ import UniformTypeIdentifiers
     guard let url = urls.first else {
       res(nil)
       return
+    }
+    let accessed = url.startAccessingSecurityScopedResource()
+    defer {
+      if accessed { url.stopAccessingSecurityScopedResource() }
     }
     do {
       let data = try Data(contentsOf: url)

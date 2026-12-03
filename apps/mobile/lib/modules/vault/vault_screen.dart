@@ -57,6 +57,7 @@ class _VaultScreenState extends State<VaultScreen> {
     String mode = 'browse';
     String? pickedName;
     List<int>? pickedBytes;
+    String? pickerStatus;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -82,20 +83,27 @@ class _VaultScreenState extends State<VaultScreen> {
                       try {
                         final res = await fileChannel.invokeMapMethod<String, dynamic>('pickFile');
                         if (res != null && res['bytes'] != null) {
+                          final raw = res['bytes'];
+                          final bytes = raw is Uint8List ? raw.toList() : (raw as List).cast<int>();
                           setDlgState(() {
                             pickedName = res['name']?.toString() ?? 'vault.kdbx';
-                            pickedBytes = (res['bytes'] as Uint8List).toList();
+                            pickedBytes = bytes;
+                            pickerStatus = 'Loaded $pickedName (${bytes.length} bytes)';
                           });
+                        } else {
+                          setDlgState(() => pickerStatus = 'No file selected.');
                         }
                       } catch (e) {
-                        if (ctx.mounted) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Picker error: $e')));
-                        }
+                        setDlgState(() => pickerStatus = 'Picker error: $e');
                       }
                     },
                     icon: const Icon(Icons.folder_open),
                     label: Text(pickedName == null ? 'Browse .kdbx / .xml / .csv' : 'Selected: $pickedName'),
                   ),
+                  if (pickerStatus != null) ...[
+                    const SizedBox(height: 6),
+                    Text(pickerStatus!, style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
+                  ],
                   const SizedBox(height: 8),
                   TextField(
                     controller: pathCtrl,
