@@ -21,6 +21,8 @@ build/
 # Android / Gradle
 .gradle/
 local.properties
+# Build outputs
+dist/
 *.apk
 *.aab
 apps/android/**/build/

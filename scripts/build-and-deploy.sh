@@ -21,7 +21,10 @@ if [[ -z "${ANDROID_HOME:-}" && -d "${HOME}/Library/Android/sdk" ]]; then
   export ANDROID_HOME="${HOME}/Library/Android/sdk"
 fi
 
-GRADLE_BIN="$(command -v gradle 2>/dev/null || true)"
+GRADLE_BIN="$(find "${HOME}/.gradle/wrapper/dists/gradle-8.11.1-bin" -name gradle -type f 2>/dev/null | head -n 1 || true)"
+if [[ -z "${GRADLE_BIN}" ]]; then
+  GRADLE_BIN="$(command -v gradle 2>/dev/null || true)"
+fi
 if [[ -z "${GRADLE_BIN}" ]]; then
   GRADLE_BIN="$(find "${HOME}/.gradle/wrapper/dists" -name gradle -type f 2>/dev/null | sort -V | tail -n 1 || true)"
 fi

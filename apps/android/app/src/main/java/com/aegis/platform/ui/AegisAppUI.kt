@@ -43,7 +43,7 @@ enum class AndroidNavModule(val title: String, val icon: ImageVector) {
     IT_TOOLS("IT-Tools", Icons.Default.Build),
     API_STUDIO("API Studio", Icons.Default.Http),
     DIAGRAMS("Diagram Studio", Icons.Default.AccountTree),
-    KNOWLEDGE("Knowledge", Icons.Default.MenuBook),
+    KNOWLEDGE("Knowledge", Icons.Default.Book),
     HARDWARE("Hardware Lab", Icons.Default.Nfc),
     SETTINGS("Admin & Settings", Icons.Default.Settings)
 }
