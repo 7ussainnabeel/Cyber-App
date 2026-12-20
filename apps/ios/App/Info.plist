@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Aegis SecOps</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.aegis.platform</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>AegisPlatform</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Aegis uses Bluetooth Low Energy for BitChat offline peer discovery and Hardware Lab GATT inspection.</string>
+	<key>NFCReaderUsageDescription</key>
+	<string>Aegis uses Core NFC to inspect and write authorized NDEF tags in the Hardware Lab.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Aegis uses Face ID to unlock the isolated Password Vault and Authenticator.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Aegis uses the camera to scan 2FA QR codes, backend pairing QR codes, and asset QR tags.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Aegis connects to your self-hosted Aegis Docker backend on the local network.</string>
+	<key>UILaunchScreen</key>
+	<dict/>
+</dict>
+</plist>

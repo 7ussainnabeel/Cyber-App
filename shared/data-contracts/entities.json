@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UnifiedPlatformSharedEntities",
+  "version": "1.0.0",
+  "description": "Shared logical data contracts for iOS (Swift/SQLite), Android (Kotlin/Room), and Linux Docker Backend.",
+  "commonMetadata": {
+    "id": "UUIDv4 string",
+    "ownerId": "UUIDv4 string (user or workspace)",
+    "deviceId": "UUIDv4 string (originating device)",
+    "createdAt": "ISO-8601 UTC timestamp",
+    "updatedAt": "ISO-8601 UTC timestamp",
+    "version": "Monotonic integer Lamport/entity version",
+    "syncState": "local_only | pending_push | synced | conflict | tombstoned",
+    "deletedAt": "ISO-8601 UTC timestamp or null (tombstone)",
+    "provenance": "local | wazuh | suricata | zeek | nmap | nuclei | zap | trivy | mobsf | openproject | snipeit | vaultwarden | bitchat | ..."
+  },
+  "entities": [
+    "User",
+    "Device",
+    "Project",
+    "Task",
+    "Asset",
+    "Server",
+    "NetworkDevice",
+    "Rack",
+    "RackUnit",
+    "SecurityFinding",
+    "Vulnerability",
+    "Incident",
+    "Document",
+    "KnowledgeEntry",
+    "Message",
+    "Notification",
+    "Attachment",
+    "AuditRecord",
+    "ApiCollection",
+    "ApiRequest",
+    "DiagramDocument",
+    "HelpdeskTicket"
+  ],
+  "securityBoundaries": {
+    "passwordVault": "Isolated encrypted database (SQLCipher / CryptoKit / Android Keystore); never merged into general app DB or general search index.",
+    "totpSecrets": "Isolated in Apple Keychain / Android Keystore; never stored in plaintext or exposed to AI prompts or general search.",
+    "aiContext": "Vault secrets, private keys, auth tokens, and TOTP seeds are strictly excluded from AI prompt context."
+  }
+}

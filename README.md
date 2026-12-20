@@ -1,26 +1,20 @@
-# Unified Cyber & IT Platform
+# Aegis Unified Platform
 
-A modular, rebrandable, self-hosted, offline-first Cybersecurity, Infrastructure, IT Management, Developer, and Knowledge Management ecosystem.
+A unified, offline-first **IT, Cybersecurity, Infrastructure, Development, Knowledge, Communication & Productivity** platform built with:
+- **Native iOS App** (`apps/ios/`): Swift 6, SwiftUI, Swift Concurrency, SQLite, CryptoKit, Keychain, CoreBluetooth, CoreNFC.
+- **Native Android App** (`apps/android/`): Kotlin, Jetpack Compose (Material 3), Coroutines/Flow, SQLite, JCA AES-GCM, OkHttp, Android NFC & BLE.
+- **Optional Self-Hosted Linux Backend** (`backend/`): Docker Compose with selectable profiles (`core`, `cybersecurity`, `network`, `productivity`, `collaboration`, `ai`, `complete`) + FastAPI Gateway.
 
-## Current Status (Phase 1 & Phase 2 Foundation)
+## Repository Structure
+- `apps/ios/` — Native iOS SwiftPM package & SwiftUI app
+- `apps/android/` — Native Android Gradle Kotlin/Compose app
+- `shared/` — Logical data contracts (`entities.json`) & sync protocol
+- `backend/` — `docker-compose.yml`, FastAPI gateway, `.env.example`, and lifecycle scripts
+- `repositories/` — `manifest.csv` & `upstream/` clone script (`scripts/clone_upstream.sh`)
+- `licenses/` — Preserved upstream license files
+- `docs/` — Architecture, Repository Audit, Security, Threat Model, Feature Matrix, Testing, and Known Limitations
 
-- **Phase 1 (Repository Audit):** Repository manifest, license inventory, platform compatibility matrix, and hardware resource budgets established.
-- **Phase 2 (Architecture):** Modular monorepo layout, service boundaries, RBAC model, and threat model documented.
-- **Phase 23 (Deployment Controller):** Baseline `unified-platform.sh` controller and core Docker Compose stack initialized.
-
-## Documentation
-
-- [Repository Manifest](file:///Users/7ussain_nabeel/Coding Projects/Projects/Cyber-App/docs/repository-manifest.md)
-- [License Inventory](file:///Users/7ussain_nabeel/Coding Projects/Projects/Cyber-App/licenses/license-inventory.md)
-- [Unified Architecture](file:///Users/7ussain_nabeel/Coding Projects/Projects/Cyber-App/docs/architecture.md)
-- [Platform Compatibility Matrix](file:///Users/7ussain_nabeel/Coding Projects/Projects/Cyber-App/docs/compatibility-matrix.md)
-- [Resource Requirements](file:///Users/7ussain_nabeel/Coding Projects/Projects/Cyber-App/docs/resource-requirements.md)
-- [Implementation Progress Report](file:///Users/7ussain_nabeel/Coding Projects/Projects/Cyber-App/docs/progress-report.md)
-
-## Quick Start
-
-```bash
-chmod +x unified-platform.sh
-./unified-platform.sh doctor
-./unified-platform.sh install
-```
+## Quick Verification
+- **iOS Tests**: `swift test --package-path apps/ios --disable-sandbox`
+- **Android Build & Tests**: `gradle -p apps/android testDebugUnitTest assembleDebug`
+- **Backend**: `cd backend && ./scripts/install.sh && ./scripts/configure.sh && ./scripts/start.sh core`

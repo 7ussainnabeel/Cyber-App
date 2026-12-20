@@ -1,0 +1,234 @@
+name: aegis-platform
+
+networks:
+  aegis_core_net:
+    driver: bridge
+  aegis_sec_net:
+    driver: bridge
+  aegis_ai_net:
+    driver: bridge
+
+volumes:
+  aegis_pg_data:
+  vaultwarden_data:
+  twofauth_data:
+  authentik_media:
+  mobsf_data:
+  pihole_etc:
+  headscale_data:
+  openproject_data:
+  nextcloud_data:
+  ollama_data:
+  qdrant_data:
+
+services:
+  # ---------------- CORE PROFILE ----------------
+  aegis-gateway:
+    build:
+      context: ./gateway
+    container_name: aegis-gateway
+    profiles: ["core", "complete"]
+    restart: unless-stopped
+    ports:
+      - "${AEGIS_GATEWAY_PORT:-8443}:8000"
+    environment:
+      AEGIS_PAIRING_TOKEN: "${AEGIS_PAIRING_TOKEN:?Set AEGIS_PAIRING_TOKEN in .env}"
+      POSTGRES_HOST: aegis-postgres
+      POSTGRES_DB: "${POSTGRES_DB:-aegis}"
+      POSTGRES_USER: "${POSTGRES_USER:-aegis}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+    depends_on:
+      aegis-postgres:
+        condition: service_healthy
+    networks:
+      - aegis_core_net
+      - aegis_sec_net
+      - aegis_ai_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  aegis-postgres:
+    image: postgres:16-alpine
+    container_name: aegis-postgres
+    profiles: ["core", "complete"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-aegis}"
+      POSTGRES_USER: "${POSTGRES_USER:-aegis}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+    volumes:
+      - aegis_pg_data:/var/lib/postgresql/data
+    networks:
+      - aegis_core_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aegis}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  vaultwarden:
+    image: vaultwarden/server:1.32.7-alpine
+    container_name: aegis-vaultwarden
+    profiles: ["core", "complete"]
+    restart: unless-stopped
+    environment:
+      WEBSOCKET_ENABLED: "true"
+      SIGNUPS_ALLOWED: "false"
+      ADMIN_TOKEN: "${VAULTWARDEN_ADMIN_TOKEN:-}"
+    volumes:
+      - vaultwarden_data:/data
+    networks:
+      - aegis_core_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/alive"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  twofauth:
+    image: 2fauth/2fauth:5.4.3
+    container_name: aegis-2fauth
+    profiles: ["core", "complete"]
+    restart: unless-stopped
+    volumes:
+      - twofauth_data:/2fauth
+    networks:
+      - aegis_core_net
+
+  authentik-server:
+    image: ghcr.io/goauthentik/server:2024.10.4
+    container_name: aegis-authentik
+    profiles: ["core", "complete"]
+    command: server
+    restart: unless-stopped
+    environment:
+      AUTHENTIK_SECRET_KEY: "${AUTHENTIK_SECRET_KEY:?Set AUTHENTIK_SECRET_KEY in .env}"
+      AUTHENTIK_POSTGRESQL__HOST: aegis-postgres
+      AUTHENTIK_POSTGRESQL__USER: "${POSTGRES_USER:-aegis}"
+      AUTHENTIK_POSTGRESQL__NAME: "${POSTGRES_DB:-aegis}"
+      AUTHENTIK_POSTGRESQL__PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+    volumes:
+      - authentik_media:/media
+    depends_on:
+      aegis-postgres:
+        condition: service_healthy
+    networks:
+      - aegis_core_net
+
+  # ---------------- CYBERSECURITY PROFILE ----------------
+  mobsf:
+    image: opensecurity/mobile-security-framework-mobsf:latest
+    container_name: aegis-mobsf
+    profiles: ["cybersecurity", "complete"]
+    restart: unless-stopped
+    volumes:
+      - mobsf_data:/home/mobsf/.MobSF
+    networks:
+      - aegis_sec_net
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  trivy-server:
+    image: aquasec/trivy:0.58.1
+    container_name: aegis-trivy
+    profiles: ["cybersecurity", "complete"]
+    command: ["server", "--listen", "0.0.0.0:4954"]
+    restart: unless-stopped
+    networks:
+      - aegis_sec_net
+
+  # ---------------- NETWORK MONITORING & PRIVACY PROFILE ----------------
+  suricata:
+    image: jasonish/suricata:7.0.8
+    container_name: aegis-suricata
+    profiles: ["network", "complete"]
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    command: ["-i", "${AEGIS_CAPTURE_INTERFACE:-eth0}"]
+    restart: unless-stopped
+
+  pihole:
+    image: pihole/pihole:2024.07.0
+    container_name: aegis-pihole
+    profiles: ["network", "complete"]
+    restart: unless-stopped
+    volumes:
+      - pihole_etc:/etc/pihole
+    networks:
+      - aegis_core_net
+
+  headscale:
+    image: headscale/headscale:0.23.0
+    container_name: aegis-headscale
+    profiles: ["network", "complete"]
+    command: ["serve"]
+    restart: unless-stopped
+    volumes:
+      - headscale_data:/var/lib/headscale
+    networks:
+      - aegis_core_net
+
+  # ---------------- PRODUCTIVITY & COLLABORATION PROFILES ----------------
+  openproject:
+    image: openproject/openproject:15.1.0-slim
+    container_name: aegis-openproject
+    profiles: ["productivity", "complete"]
+    restart: unless-stopped
+    volumes:
+      - openproject_data:/var/openproject/assets
+    networks:
+      - aegis_core_net
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  nextcloud:
+    image: nextcloud:30.0-apache
+    container_name: aegis-nextcloud
+    profiles: ["productivity", "complete"]
+    restart: unless-stopped
+    volumes:
+      - nextcloud_data:/var/www/html
+    networks:
+      - aegis_core_net
+
+  mattermost:
+    image: mattermost/mattermost-team-edition:10.3.1
+    container_name: aegis-mattermost
+    profiles: ["collaboration", "complete"]
+    restart: unless-stopped
+    networks:
+      - aegis_core_net
+
+  # ---------------- AI PROFILE ----------------
+  ollama:
+    image: ollama/ollama:0.5.4
+    container_name: aegis-ollama
+    profiles: ["ai", "complete"]
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - aegis_ai_net
+    deploy:
+      resources:
+        limits:
+          memory: 6G
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.5
+    container_name: aegis-qdrant
+    profiles: ["ai", "complete"]
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - aegis_ai_net

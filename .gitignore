@@ -1,41 +1,44 @@
-# Prompt / local planning notes
-AI Prompt.md
-
 # OS & Editor
 .DS_Store
-Thumbs.db
 *.swp
 *.swo
 .idea/
 .vscode/
 
-# Environment & Secrets
+# Upstream cloned repositories (large; managed via scripts/clone_upstream.sh & repositories/manifest.csv)
+repositories/upstream/*
+!repositories/upstream/.gitkeep
+
+# Xcode / iOS
+*.xcuserstate
+DerivedData/
+build/
+.build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Android / Gradle
+.gradle/
+local.properties
+*.apk
+*.aab
+apps/android/**/build/
+
+# Secrets & Environment
 .env
-.env.*
-!.env.example
 *.pem
 *.key
-*.crt
-secrets/
+*.p12
+*.jks
+*.keystore
+backend/data/*
+!backend/data/.gitkeep
+backend/backups/*
+!backend/backups/.gitkeep
 
-# Dependencies & Build Artifacts
+# Node / Python
 node_modules/
-# dist/
-# build/
-# .dart_tool/
-# .flutter-plugins
-# .flutter-plugins-dependencies
-# *.pyc
-# __pycache__/
-# .venv/
-# venv/
-# target/
-
-# Logs & Runtime Data
-# *.log
-# logs/
-# tmp/
-# deployment/backups/*.tar.gz
-# deployment/backups/*.sql
-# Upstream clones (tracked via deployment/manifests/acquired-repos.tsv, not gitlinks)
-repositories/upstream/
+__pycache__/
+*.pyc
+.venv/

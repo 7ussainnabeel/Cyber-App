@@ -1,56 +1,26 @@
-# Unified Platform Architecture
+# Technical Architecture — Aegis Unified Platform
 
-> **Phase 2 Deliverable** — System architecture, service boundaries, database isolation, offline-first sync, and threat model.
+## 1. Overview
+Aegis Unified Platform is a hybrid, offline-first IT, Cybersecurity, Infrastructure, Development, Knowledge, Communication, and Productivity platform consisting of:
+1. **Native iOS Application** (`apps/ios/`): Swift 6, SwiftUI, Swift Concurrency, SQLite/CryptoKit/Keychain, Core NFC, Core Bluetooth, Network.framework, LocalAuthentication.
+2. **Native Android Application** (`apps/android/`): Kotlin, Jetpack Compose (Material 3), Coroutines/Flow, Room/SQLCipher, Android Keystore, BiometricPrompt, CameraX, Android NFC & BLE APIs, WorkManager.
+3. **Optional Self-Hosted Linux Backend** (`backend/`): Docker Compose with selectable profiles (`core`, `cybersecurity`, `network`, `productivity`, `collaboration`, `ai`, `complete`), fronted by a secure API Gateway + Management Agent.
 
-## 1. Architectural Principles
+## 2. Hybrid Execution Categories
+Every module and feature is classified into one of six execution categories:
+1. **Native iOS**: iOS-specific hardware/OS features (Core NFC NDEF, CoreBluetooth BitChat, LocalAuthentication FaceID/TouchID, Apple NaturalLanguage/FoundationModels).
+2. **Native Android**: Android-specific hardware/OS features (Android NFC, BLE GATT, Wi-Fi diagnostics, local APK metadata inspection).
+3. **Both Mobile Platforms**: 100% offline-capable modules (IT-Tools, API Studio, Knowledge Center, Linux & Programming Reference, Documentation/Markdown, Diagram Studio, Authenticator TOTP/HOTP, Local Password Vault, Local Project Management, Local Asset/Rack DB, File Encryption).
+4. **Linux Docker Backend**: Server-heavy engines (Wazuh, Suricata, Zeek, Greenbone, Nuclei, ZAP, Trivy, Velociraptor, TheHive, Timesketch, MobSF dynamic/full, Authentik, OpenProject, Nextcloud, Mattermost/Synapse, Ollama, Qdrant, Pi-hole, Headscale).
+5. **Local Mobile + Optional Backend**: Modules that work standalone offline and enrich/sync when paired with the backend (Vaultwarden sync, 2FAuth sync, OpenProject/Vikunja sync, Snipe-IT/Zammad sync, Rackline/Proxmox, AI Assistant with Ollama/Qdrant, Kiwix ZIM packages).
+6. **Unsupported on Mobile**: Explicitly blocked/documented platform limits (VeraCrypt block-device mounting, raw SYN/promiscuous packet capture on unrooted iOS/Android, dynamic APK instrumentation on iOS, arbitrary NFC UID/payment-card emulation).
 
-1. **Modular Monorepo with Service Boundaries**: Upstream applications (Wazuh, MobSF, Vaultwarden, 2FAuth, AFFiNE, Authentik, etc.) run behind clean container/API boundaries rather than being forced into a single monolithic database or rewritten unnecessarily.
-2. **Offline-First Clients**: Flutter (iOS/Android), Web, and macOS clients persist operational data locally (SQLite/IndexedDB) and queue mutations in an outbox sync queue when offline.
-3. **Strict Vault & Secret Isolation**:
-   - `Vaultwarden` (passwords) and `2FAuth` (TOTP/HOTP) maintain their own isolated databases and encrypted storage volumes.
-   - Vault secrets, OTP codes, and private keys are **never** logged, indexed into analytics, sent to AI context, or stored in the general platform database.
-4. **Native Bridges for Hardware & OS APIs**:
-   - `native/android`: Dolphy hardware/wireless lab, Host NFC reader/writer/HCE, BitChat BLE mesh.
-   - `native/ios` & `native/macos`: Apple Intelligence (Foundation Models, App Intents, Vision, Core ML), CoreBluetooth (BitChat), CoreNFC (within Apple entitlements).
-5. **Rebrandable Design System**: All branding (platform name, logos, colors, bilingual English/Arabic RTL strings) is driven by `core/configuration/branding.json` and consumed by Web, Flutter, and macOS apps.
-
-## 2. Monorepo Layout
-
-```text
-unified-platform/
-  apps/             # Client applications (web, mobile, macos)
-  core/             # Shared domain, backend API gateway, auth/RBAC, sync, configuration, design-system
-  native/           # Platform-native bridges (ios, android, macos)
-  modules/          # Feature modules (cybersecurity, nfc-lab, rackline, api-studio, etc.)
-  workers/          # Sandboxed/on-demand job runners (nmap, trivy, nuclei, gitleaks)
-  integrations/     # Adapters for upstream services (wazuh, mobsf, 2fauth, proxmox, etc.)
-  infrastructure/   # Docker Compose profiles, Raspberry Pi, Proxmox VM configs
-  deployment/       # Deployment manifests, profiles, backup targets
-  repositories/     # Pinned upstream clones (gitignored) and local forks
-  scripts/          # Helper & maintenance scripts
-  tests/            # Unit, integration, security, offline, and deployment tests
-  docs/             # Architecture, audit reports, matrices, runbooks
-  licenses/         # License inventory, upstream LICENSE copies, SBOM
-  unified-platform.sh
-```
-
-## 3. Authentication & RBAC
-
-- **Primary Identity Provider (IdP)**: OIDC/OAuth2 via Authentik (or Authelia on lightweight Raspberry Pi profiles) with MFA enforcement.
-- **Role-Based Access Control (RBAC)**:
-  - `super_admin`: Platform configuration, profile management, user/role administration (still restricted from reading other users' vault secrets).
-  - `sec_analyst`: Cybersecurity dashboards, authorized scan execution, MobSF, Threat Intelligence, TheHive/Timesketch.
-  - `it_admin`: Infrastructure, Proxmox, Rackline, Snipe-IT assets, Zammad/FreeScout support.
-  - `developer`: API Studio, IT-Tools, Draw.io, Knowledge Center, AFFiNE workspaces.
-  - `viewer` / `auditor`: Read-only dashboards and compliance reports.
-
-## 4. Threat Model Summary
-
-| Threat Surface | Mitigation |
-| :--- | :--- |
-| **Vault / OTP Leakage** | Separate DBs/volumes for Vaultwarden & 2FAuth; redaction filters on logs, telemetry, and AI prompts. |
-| **Unauthorized Security Scans** | Target allowlists, explicit authorization checks, RBAC (`sec_analyst`+), and audit logging before running Nmap/ZAP/Nuclei. |
-| **AI Command Execution** | No autonomous execution of destructive commands; human-in-the-loop review required. |
-| **API Studio Scripts** | Sandboxed script execution with no host filesystem or internal metadata-service access. |
-| **NFC Untrusted Payloads** | Strict NDEF/tag parsing with size limits and explicit user confirmation before acting on URIs/payloads. |
-| **MobSF Uploaded Binaries** | Isolated analysis container, RBAC-gated report access, non-root execution. |
+## 3. Monorepo Layout
+- `apps/ios/` — Native SwiftUI app + Swift Package Manager (`Package.swift`) + Xcode project.
+- `apps/android/` — Native Jetpack Compose app + Gradle Kotlin DSL.
+- `shared/` — Logical data contracts (`entities.json`), sync protocol, security protocol.
+- `modules/` — Module specifications and adapters mapping upstream repos to native/backend boundaries.
+- `backend/` — Docker Compose profiles, FastAPI Gateway, Management Agent, deployment scripts.
+- `repositories/` — `upstream/` (shallow-cloned upstream sources) and `manifest.csv`.
+- `licenses/` — Preserved upstream license files and attribution inventory.
+- `docs/` — Living architecture, audit, security, threat model, testing, and status documentation.
