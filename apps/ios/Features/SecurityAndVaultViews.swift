@@ -428,6 +428,9 @@ public struct AuthenticatorView: View {
     @State private var showQRScanner = false
     @State private var showImportPicker = false
     @State private var importMessage = ""
+    @State private var pending2FASData: Data?
+    @State private var twoFasPassword = ""
+    @State private var show2FASPasswordPrompt = false
     @State private var issuer = ""
     @State private var account = ""
     @State private var secret = ""
@@ -496,15 +499,42 @@ public struct AuthenticatorView: View {
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 if let data = try? Data(contentsOf: url) {
-                    do {
-                        let imported = try AuthenticatorImporter.importFromFileData(data)
-                        state.otpAccounts.append(contentsOf: imported)
-                        importMessage = "Imported \(imported.count) 2FA account(s) (2FAS / Google / Microsoft)."
-                    } catch {
-                        importMessage = error.localizedDescription
+                    if AuthenticatorImporter.isEncrypted2FAS(data) {
+                        pending2FASData = data
+                        show2FASPasswordPrompt = true
+                    } else {
+                        do {
+                            let imported = try AuthenticatorImporter.importFromFileData(data)
+                            state.otpAccounts.append(contentsOf: imported)
+                            importMessage = "Imported \(imported.count) 2FA account(s) (2FAS / Google / Microsoft)."
+                        } catch {
+                            importMessage = error.localizedDescription
+                        }
                     }
                 }
             }
+        }
+        .alert("2FAS Backup Password", isPresented: $show2FASPasswordPrompt) {
+            SecureField("Backup Password", text: $twoFasPassword)
+            Button("Cancel", role: .cancel) {
+                pending2FASData = nil
+                twoFasPassword = ""
+            }
+            Button("Decrypt & Import") {
+                if let data = pending2FASData {
+                    do {
+                        let imported = try AuthenticatorImporter.importEncrypted2FAS(data, password: twoFasPassword)
+                        state.otpAccounts.append(contentsOf: imported)
+                        importMessage = "Imported \(imported.count) account(s) from encrypted .2fas backup."
+                    } catch {
+                        importMessage = "Failed to decrypt .2fas backup: \(error.localizedDescription)"
+                    }
+                }
+                pending2FASData = nil
+                twoFasPassword = ""
+            }
+        } message: {
+            Text("Enter the password used to encrypt this .2fas backup.")
         }
         .sheet(isPresented: $showAdd) {
             NavigationStack {

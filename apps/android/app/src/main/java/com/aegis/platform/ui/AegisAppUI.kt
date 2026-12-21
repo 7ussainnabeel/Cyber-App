@@ -613,20 +613,54 @@ private fun AuthenticatorScreen(accounts: List<OtpAccount>, onAdd: (OtpAccount) 
     var uriInput by remember { mutableStateOf("") }
     var showQrScanner by remember { mutableStateOf(false) }
     var importMsg by remember { mutableStateOf("") }
+    var pending2FasBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var twoFasPass by remember { mutableStateOf("") }
 
     val twoFaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             if (bytes != null) {
-                val imported = AuthenticatorImporter.importFromFileBytes(bytes)
-                imported.forEach { onAdd(it) }
-                importMsg = if (imported.isNotEmpty()) {
-                    "Imported ${imported.size} 2FA account(s) (2FAS / Google / Microsoft)."
+                if (AuthenticatorImporter.isEncrypted2Fas(bytes)) {
+                    pending2FasBytes = bytes
                 } else {
-                    "No valid 2FA accounts found in file."
+                    val imported = AuthenticatorImporter.importFromFileBytes(bytes)
+                    imported.forEach { onAdd(it) }
+                    importMsg = if (imported.isNotEmpty()) {
+                        "Imported ${imported.size} 2FA account(s) (2FAS / Google / Microsoft)."
+                    } else {
+                        "No valid 2FA accounts found in file."
+                    }
                 }
             }
         }
+    }
+
+    if (pending2FasBytes != null) {
+        AlertDialog(
+            onDismissRequest = { pending2FasBytes = null; twoFasPass = "" },
+            title = { Text("2FAS Backup Password") },
+            text = {
+                OutlinedTextField(value = twoFasPass, onValueChange = { twoFasPass = it }, label = { Text("Backup Password") })
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val data = pending2FasBytes
+                    pending2FasBytes = null
+                    if (data != null) {
+                        runCatching { AuthenticatorImporter.importEncrypted2Fas(data, twoFasPass) }
+                            .onSuccess { list ->
+                                list.forEach { onAdd(it) }
+                                importMsg = "Imported ${list.size} account(s) from encrypted .2fas backup."
+                            }
+                            .onFailure { importMsg = "Decrypt failed: ${it.message}" }
+                    }
+                    twoFasPass = ""
+                }) { Text("Decrypt & Import") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pending2FasBytes = null; twoFasPass = "" }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showQrScanner) {

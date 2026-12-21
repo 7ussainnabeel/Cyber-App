@@ -13,7 +13,10 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.util.zip.GZIPInputStream
 import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 object AuthenticatorImporter {
@@ -152,6 +155,55 @@ object AuthenticatorImporter {
             shift += 7
         }
         return result to i
+    }
+
+    fun isEncrypted2Fas(bytes: ByteArray): Boolean {
+        val text = runCatching { bytes.decodeToString().trim() }.getOrNull() ?: return false
+        return runCatching {
+            val obj = Json.parseToJsonElement(text).jsonObject
+            val enc = obj["servicesEncrypted"]?.jsonPrimitive?.content.orEmpty()
+            val servicesEmpty = obj["services"]?.jsonArray?.isEmpty() ?: true
+            enc.isNotEmpty() && servicesEmpty
+        }.getOrElse { false }
+    }
+
+    fun importEncrypted2Fas(bytes: ByteArray, password: String): List<OtpAccount> {
+        val text = bytes.decodeToString().trim()
+        val obj = Json.parseToJsonElement(text).jsonObject
+        val enc = obj["servicesEncrypted"]?.jsonPrimitive?.content
+            ?: error("Missing servicesEncrypted field")
+        val parts = enc.split(":")
+        require(parts.size == 3) { "Invalid encrypted .2fas format" }
+        val cipherAndTag = Base64.getDecoder().decode(parts[0])
+        val salt = Base64.getDecoder().decode(parts[1])
+        val iv = Base64.getDecoder().decode(parts[2])
+
+        val spec = PBEKeySpec(password.toCharArray(), salt, 10_000, 256)
+        val keyBytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(128, iv))
+        val plain = cipher.doFinal(cipherAndTag).decodeToString()
+        val arr = Json.parseToJsonElement(plain).jsonArray
+        val list = mutableListOf<OtpAccount>()
+        for (el in arr) {
+            val s = el.jsonObject
+            val sec = s["secret"]?.jsonPrimitive?.content.orEmpty()
+            if (TotpGenerator.decodeBase32(sec) != null) {
+                val otp = s["otp"]?.jsonObject
+                list.add(
+                    OtpAccount(
+                        issuer = otp?.get("issuer")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                            ?: s["name"]?.jsonPrimitive?.content ?: "2FAS",
+                        accountName = otp?.get("account")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: "Account",
+                        secretBase32 = sec,
+                        digits = otp?.get("digits")?.jsonPrimitive?.intOrNull ?: 6,
+                        period = otp?.get("period")?.jsonPrimitive?.intOrNull ?: 30,
+                        algorithm = (otp?.get("algorithm")?.jsonPrimitive?.content ?: "SHA1").uppercase()
+                    )
+                )
+            }
+        }
+        return list
     }
 
     fun importFromFileBytes(bytes: ByteArray): List<OtpAccount> {

@@ -149,6 +149,23 @@ final class AegisPlatformTests: XCTestCase {
         XCTAssertEqual(google.count, 1)
         XCTAssertEqual(google.first?.issuer, "Google")
         XCTAssertEqual(google.first?.accountName, "Alice")
+
+        // 4. Encrypted .2fas backup round-trip
+        let salt = Data("1234567890abcdef".utf8)
+        let iv = Data("1234567890ab".utf8)
+        let key = try CryptoEngine().deriveKeyPBKDF2(password: "backup-pass", salt: salt, iterations: 10_000, keyByteCount: 32)
+        let plainServices = Data(#"[{"name":"GitLab","secret":"JBSWY3DPEHPK3PXP","otp":{"issuer":"GitLab","account":"dev"}}]"#.utf8)
+        let sealed = try CryptoEngine().encryptAESGCM(plaintext: plainServices, key: key)
+        // sealed.combined = 12B nonce + ciphertext + 16B tag; 2FAS uses custom iv so test AES.GCM directly:
+        _ = sealed
+        let gcmBox = try CryptoKit.AES.GCM.seal(plainServices, using: key, nonce: CryptoKit.AES.GCM.Nonce(data: iv))
+        let cipherAndTag = gcmBox.ciphertext + gcmBox.tag
+        let encString = "\(cipherAndTag.base64EncodedString()):\(salt.base64EncodedString()):\(iv.base64EncodedString())"
+        let enc2fas = Data("{\"services\":[],\"servicesEncrypted\":\"\(encString)\"}".utf8)
+        XCTAssertTrue(AuthenticatorImporter.isEncrypted2FAS(enc2fas))
+        let decrypted2fas = try AuthenticatorImporter.importEncrypted2FAS(enc2fas, password: "backup-pass")
+        XCTAssertEqual(decrypted2fas.count, 1)
+        XCTAssertEqual(decrypted2fas.first?.issuer, "GitLab")
     }
 
     func testKeePassXMLImport() throws {

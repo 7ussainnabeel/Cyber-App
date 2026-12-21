@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 public enum AuthenticatorImportError: Error, LocalizedError {
     case invalidFormat
@@ -160,6 +161,45 @@ public enum AuthenticatorImporter {
             shift += 7
         }
         return (result, i)
+    }
+
+    public static func isEncrypted2FAS(_ data: Data) -> Bool {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let encrypted = json["servicesEncrypted"] as? String, !encrypted.isEmpty,
+              (json["services"] as? [[String: Any]])?.isEmpty ?? true else {
+            return false
+        }
+        return true
+    }
+
+    /// Decrypts a password-protected `.2fas` backup (`ciphertextAndTag:salt:iv` in `servicesEncrypted`, PBKDF2-SHA256 10,000 rounds + AES-256-GCM)
+    public static func importEncrypted2FAS(_ data: Data, password: String) throws -> [OTPAccount] {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let encrypted = json["servicesEncrypted"] as? String, !encrypted.isEmpty else {
+            throw AuthenticatorImportError.invalidFormat
+        }
+        let parts = encrypted.split(separator: ":").map(String.init)
+        guard parts.count == 3,
+              let cipherAndTag = Data(base64Encoded: parts[0]),
+              let salt = Data(base64Encoded: parts[1]),
+              let iv = Data(base64Encoded: parts[2]),
+              cipherAndTag.count > 16 else {
+            throw AuthenticatorImportError.invalidFormat
+        }
+
+        let key = try CryptoEngine().deriveKeyPBKDF2(password: password, salt: salt, iterations: 10_000, keyByteCount: 32)
+        let ciphertext = cipherAndTag.prefix(cipherAndTag.count - 16)
+        let tag = cipherAndTag.suffix(16)
+        let nonce = try AES.GCM.Nonce(data: iv)
+        let box = try AES.GCM.SealedBox(nonce: nonce, ciphertext: ciphertext, tag: tag)
+        let plainData = try AES.GCM.open(box, using: key)
+
+        guard let services = try JSONSerialization.jsonObject(with: plainData) as? [[String: Any]] else {
+            throw AuthenticatorImportError.invalidFormat
+        }
+        let parsed = services.compactMap { parse2FASService($0) }
+        guard !parsed.isEmpty else { throw AuthenticatorImportError.emptyImport }
+        return parsed
     }
 
     /// Imports 2FAS (.2fas JSON), Microsoft Authenticator / generic JSON, otpauth:// URI lists, or CSV
