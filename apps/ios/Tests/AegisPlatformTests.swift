@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 @testable import AegisCore
 @testable import AegisSecurity
 @testable import AegisPersistence

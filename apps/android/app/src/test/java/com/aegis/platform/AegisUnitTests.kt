@@ -88,5 +88,22 @@ class AegisUnitTests {
         val kdbRecords = KdbxImporter.importData(xml.encodeToByteArray(), "")
         assertEquals(1, kdbRecords.size)
         assertEquals("DB", kdbRecords.first().title)
+
+        // Encrypted .2fas backup round-trip
+        val salt = "1234567890abcdef".encodeToByteArray()
+        val iv = "1234567890ab".encodeToByteArray()
+        val spec = javax.crypto.spec.PBEKeySpec("backup-pass".toCharArray(), salt, 10_000, 256)
+        val keyBytes = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(keyBytes, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+        val plainServices = """[{"name":"GitLab","secret":"JBSWY3DPEHPK3PXP","otp":{"issuer":"GitLab","account":"dev"}}]""".encodeToByteArray()
+        val cipherAndTag = cipher.doFinal(plainServices)
+        val b64 = java.util.Base64.getEncoder()
+        val encStr = "${b64.encodeToString(cipherAndTag)}:${b64.encodeToString(salt)}:${b64.encodeToString(iv)}"
+        val encJson = """{"services":[],"servicesEncrypted":"$encStr"}""".encodeToByteArray()
+        assertTrue(AuthenticatorImporter.isEncrypted2Fas(encJson))
+        val dec2Fas = AuthenticatorImporter.importEncrypted2Fas(encJson, "backup-pass")
+        assertEquals(1, dec2Fas.size)
+        assertEquals("GitLab", dec2Fas.first().issuer)
     }
 }
