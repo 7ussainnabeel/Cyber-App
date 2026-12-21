@@ -124,4 +124,46 @@ final class AegisPlatformTests: XCTestCase {
         XCTAssertEqual(decoded.body, "Offline mesh ping")
         XCTAssertEqual(decoded.senderName, "NodeA")
     }
+
+    func test2FAImportersGoogle2FASMicrosoft() throws {
+        // 1. 2FAS JSON
+        let twoFasJSON = """
+        {"services":[{"name":"GitHub","secret":"JBSWY3DPEHPK3PXP","otp":{"issuer":"GitHub","account":"alice","digits":6,"period":30,"algorithm":"SHA1","tokenType":"TOTP"}}]}
+        """.data(using: .utf8)!
+        let twoFas = try AuthenticatorImporter.importFromFileData(twoFasJSON)
+        XCTAssertEqual(twoFas.count, 1)
+        XCTAssertEqual(twoFas.first?.issuer, "GitHub")
+
+        // 2. Microsoft / Generic JSON
+        let msJSON = """
+        {"accounts":[{"issuer":"Microsoft","accountName":"bob@outlook.com","secret":"JBSWY3DPEHPK3PXP"}]}
+        """.data(using: .utf8)!
+        let ms = try AuthenticatorImporter.importFromFileData(msJSON)
+        XCTAssertEqual(ms.count, 1)
+        XCTAssertEqual(ms.first?.accountName, "bob@outlook.com")
+
+        // 3. Google Authenticator Protobuf migration URI
+        // OtpParameters: secret="hello" (5 bytes), name="Alice", issuer="Google"
+        let uri = "otpauth-migration://offline?data=ChYKBWhlbGxvEgVBbGljZRoGR29vZ2xl"
+        let google = AuthenticatorImporter.parseGoogleMigrationURI(uri)
+        XCTAssertEqual(google.count, 1)
+        XCTAssertEqual(google.first?.issuer, "Google")
+        XCTAssertEqual(google.first?.accountName, "Alice")
+    }
+
+    func testKeePassXMLImport() throws {
+        let xml = """
+        <KeePassFile><Root><Group><Entry>
+        <String><Key>Title</Key><Value>Server SSH</Value></String>
+        <String><Key>UserName</Key><Value>admin</Value></String>
+        <String><Key>Password</Key><Value>S3cr3t!</Value></String>
+        <String><Key>URL</Key><Value>ssh://10.0.0.5</Value></String>
+        </Entry></Group></Root></KeePassFile>
+        """.data(using: .utf8)!
+        let records = try KDBXImporter.importData(xml, masterPassword: "")
+        XCTAssertEqual(records.count, 1)
+        XCTAssertEqual(records.first?.title, "Server SSH")
+        XCTAssertEqual(records.first?.username, "admin")
+        XCTAssertEqual(records.first?.password, "S3cr3t!")
+    }
 }

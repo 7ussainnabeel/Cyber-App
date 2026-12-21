@@ -376,15 +376,30 @@ public struct AIAssistantView: View {
 
 public struct AdminSettingsView: View {
     @ObservedObject var state: AegisAppState
-    @State private var serverURLInput = ""
+    @State private var showAddServer = false
+    @State private var newServerName = ""
+    @State private var newServerURL = ""
+    @State private var newServerToken = ""
 
     public init(state: AegisAppState) {
         self.state = state
-        _serverURLInput = State(initialValue: state.syncEngine.profile.serverURL)
     }
 
     public var body: some View {
         Form {
+            Section {
+                HStack(spacing: 12) {
+                    AegisLogoView(size: 48, accent: state.accent.color)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Aegis SecOps")
+                            .font(.headline)
+                        Text("Unified Native IT & Cybersecurity Platform")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
             Section("Appearance & Localization") {
                 Picker("Language", selection: $state.language) {
                     ForEach(AppLanguage.allCases) { Text($0.displayName).tag($0) }
@@ -395,26 +410,98 @@ public struct AdminSettingsView: View {
                 Toggle("Enable AI Assistant", isOn: $state.aiEnabled)
             }
 
-            Section("Backend Connection Manager") {
-                TextField("https://aegis.yourdomain.local:8443", text: $serverURLInput)
-                HStack {
-                    Button("Check Health") {
-                        state.syncEngine.profile.serverURL = serverURLInput
+            Section("Docker Backend Servers (\(state.syncEngine.servers.count))") {
+                ForEach(state.syncEngine.servers) { srv in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(srv.name).font(.headline)
+                                if state.syncEngine.selectedServerId == srv.id {
+                                    Text("Active")
+                                        .font(.caption2.bold())
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(state.accent.color.opacity(0.2), in: Capsule())
+                                }
+                            }
+                            Text(srv.serverURL).font(.caption).foregroundStyle(.secondary)
+                            Text("Profiles: \(srv.enabledProfiles.joined(separator: ", "))")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Use") {
+                            state.syncEngine.selectServer(srv.id)
+                            Task { await state.syncEngine.checkHealth() }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .swipeActions {
+                        Button("Delete", role: .destructive) {
+                            state.syncEngine.removeServer(id: srv.id)
+                        }
+                    }
+                }
+
+                Button {
+                    showAddServer = true
+                } label: {
+                    Label("Add Docker Server", systemImage: "plus.circle.fill")
+                }
+
+                if !state.syncEngine.profile.serverURL.isEmpty {
+                    HStack {
+                        Text("Status")
+                        Spacer()
+                        Text(state.syncEngine.connectionState.rawValue)
+                            .font(.caption.bold())
+                            .foregroundStyle(state.syncEngine.connectionState == .connected ? .green : .orange)
+                    }
+                    if let err = state.syncEngine.lastError {
+                        Text(err).font(.caption2).foregroundStyle(.red)
+                    }
+                    Button("Test Connection (/health)") {
                         Task { await state.syncEngine.checkHealth() }
                     }
-                    Spacer()
-                    Text(state.syncEngine.connectionState.rawValue)
-                        .font(.caption)
-                        .foregroundStyle(state.syncEngine.connectionState == .connected ? .green : .orange)
-                }
-                Button("Sync Pending (\(state.syncEngine.pendingCount))") {
-                    Task { await state.syncEngine.syncNow() }
-                }
-                Button("Disconnect", role: .destructive) {
-                    state.syncEngine.disconnect()
+                    Button("Pair This Device") {
+                        Task { await state.syncEngine.pairSelectedServer() }
+                    }
+                    Button("Sync Pending (\(state.syncEngine.pendingCount))") {
+                        Task { await state.syncEngine.syncNow() }
+                    }
+                    Button("Disconnect", role: .destructive) {
+                        state.syncEngine.disconnect()
+                    }
                 }
             }
         }
         .navigationTitle("Admin & Settings")
+        .sheet(isPresented: $showAddServer) {
+            NavigationStack {
+                Form {
+                    TextField("Server Name (e.g. Proxmox VM)", text: $newServerName)
+                    TextField("Server URL (https://host:8443)", text: $newServerURL)
+                        #if os(iOS)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                    SecureField("Pairing Token", text: $newServerToken)
+                }
+                .navigationTitle("Add Docker Server")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showAddServer = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Add") {
+                            state.syncEngine.addServer(name: newServerName, urlString: newServerURL, pairingToken: newServerToken)
+                            Task { await state.syncEngine.checkHealth() }
+                            newServerName = ""
+                            newServerURL = ""
+                            newServerToken = ""
+                            showAddServer = false
+                        }
+                        .disabled(newServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+            }
+        }
     }
 }

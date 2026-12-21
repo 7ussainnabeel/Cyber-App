@@ -9,6 +9,37 @@ public enum BackendConnectionState: String, Sendable {
     case error = "Connection Error"
 }
 
+public struct DockerServerEntry: Identifiable, Codable, Equatable, Sendable {
+    public let id: UUID
+    public var name: String
+    public var serverURL: String
+    public var pairingToken: String
+    public var enabledProfiles: [String]
+    public var isPaired: Bool
+    public var backendVersion: String?
+    public var lastCheckedAt: Date?
+
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        serverURL: String,
+        pairingToken: String = "",
+        enabledProfiles: [String] = ["core"],
+        isPaired: Bool = false,
+        backendVersion: String? = nil,
+        lastCheckedAt: Date? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.serverURL = serverURL
+        self.pairingToken = pairingToken
+        self.enabledProfiles = enabledProfiles
+        self.isPaired = isPaired
+        self.backendVersion = backendVersion
+        self.lastCheckedAt = lastCheckedAt
+    }
+}
+
 public struct BackendProfile: Codable, Equatable, Sendable {
     public var serverURL: String
     public var deviceId: String
@@ -48,12 +79,15 @@ public struct SyncConflict: Identifiable, Equatable, Sendable {
 public final class SyncEngine: ObservableObject {
     @Published public private(set) var connectionState: BackendConnectionState = .disconnected
     @Published public var profile: BackendProfile
+    @Published public var servers: [DockerServerEntry] = []
+    @Published public var selectedServerId: UUID?
     @Published public private(set) var pendingCount: Int = 0
     @Published public private(set) var conflicts: [SyncConflict] = []
     @Published public private(set) var lastError: String?
 
     private let db: LocalDatabase
     private let session: URLSession
+    private let storageKey = "com.aegis.platform.dockerServers"
 
     public init(db: LocalDatabase, profile: BackendProfile = BackendProfile()) {
         self.db = db
@@ -61,11 +95,56 @@ public final class SyncEngine: ObservableObject {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 10
         self.session = URLSession(configuration: config)
+        loadSavedServers()
         refreshPendingCount()
     }
 
     public func refreshPendingCount() {
         pendingCount = (try? db.pendingSyncEvents().count) ?? 0
+    }
+
+    public func addServer(name: String, urlString: String, pairingToken: String = "", profiles: [String] = ["core"]) {
+        let normalized = Self.normalizeServerURL(urlString)
+        guard !normalized.isEmpty else { return }
+        let entry = DockerServerEntry(
+            name: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Docker Server" : name,
+            serverURL: normalized,
+            pairingToken: pairingToken,
+            enabledProfiles: profiles
+        )
+        servers.append(entry)
+        selectServer(entry.id)
+        saveServers()
+    }
+
+    public func removeServer(id: UUID) {
+        servers.removeAll { $0.id == id }
+        if selectedServerId == id {
+            selectedServerId = servers.first?.id
+            profile.serverURL = servers.first?.serverURL ?? ""
+            if servers.isEmpty {
+                connectionState = .disconnected
+            }
+        }
+        saveServers()
+    }
+
+    public func selectServer(_ id: UUID) {
+        guard let srv = servers.first(where: { $0.id == id }) else { return }
+        selectedServerId = id
+        profile.serverURL = srv.serverURL
+        profile.isPaired = srv.isPaired
+        profile.backendVersion = srv.backendVersion
+        lastError = nil
+    }
+
+    public static func normalizeServerURL(_ raw: String) -> String {
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        while trimmed.hasSuffix("/") { trimmed.removeLast() }
+        if !trimmed.isEmpty && !trimmed.hasPrefix("http://") && !trimmed.hasPrefix("https://") {
+            trimmed = "https://\(trimmed)"
+        }
+        return trimmed
     }
 
     public func checkHealth() async {
@@ -79,9 +158,18 @@ public final class SyncEngine: ObservableObject {
         do {
             let (data, resp) = try await session.data(from: healthURL)
             if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
-                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                   let ver = json["version"] as? String {
-                    profile.backendVersion = ver
+                if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    if let ver = json["version"] as? String {
+                        profile.backendVersion = ver
+                    }
+                    if let idx = servers.firstIndex(where: { $0.id == selectedServerId }) {
+                        servers[idx].backendVersion = profile.backendVersion
+                        servers[idx].lastCheckedAt = Date()
+                        if let profs = json["profiles"] as? [String] {
+                            servers[idx].enabledProfiles = profs
+                        }
+                        saveServers()
+                    }
                 }
                 connectionState = .connected
                 lastError = nil
@@ -91,6 +179,38 @@ public final class SyncEngine: ObservableObject {
             }
         } catch {
             connectionState = .disconnected
+            lastError = error.localizedDescription
+        }
+    }
+
+    public func pairSelectedServer() async {
+        guard let idx = servers.firstIndex(where: { $0.id == selectedServerId }),
+              let baseURL = URL(string: servers[idx].serverURL) else { return }
+        connectionState = .pairing
+        var req = URLRequest(url: baseURL.appendingPathComponent("api/v1/devices/pair"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: String] = [
+            "deviceId": profile.deviceId,
+            "deviceName": profile.deviceName,
+            "platform": "ios",
+            "pairingToken": servers[idx].pairingToken
+        ]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        do {
+            let (_, resp) = try await session.data(for: req)
+            if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
+                servers[idx].isPaired = true
+                profile.isPaired = true
+                connectionState = .connected
+                lastError = nil
+                saveServers()
+            } else {
+                connectionState = .error
+                lastError = "Pairing rejected by server."
+            }
+        } catch {
+            connectionState = .error
             lastError = error.localizedDescription
         }
     }
@@ -109,6 +229,7 @@ public final class SyncEngine: ObservableObject {
         var req = URLRequest(url: baseURL.appendingPathComponent("api/v1/sync/push"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(profile.deviceId, forHTTPHeaderField: "X-Device-Id")
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         req.httpBody = try? encoder.encode(events)
@@ -129,5 +250,21 @@ public final class SyncEngine: ObservableObject {
         connectionState = .disconnected
         profile.isPaired = false
         lastError = nil
+    }
+
+    private func saveServers() {
+        if let data = try? JSONEncoder().encode(servers) {
+            UserDefaults.standard.set(data, forKey: storageKey)
+        }
+    }
+
+    private func loadSavedServers() {
+        if let data = UserDefaults.standard.data(forKey: storageKey),
+           let decoded = try? JSONDecoder().decode([DockerServerEntry].self, from: data) {
+            servers = decoded
+            if let first = decoded.first {
+                selectServer(first.id)
+            }
+        }
     }
 }

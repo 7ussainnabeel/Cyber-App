@@ -3,8 +3,10 @@ package com.aegis.platform
 import com.aegis.platform.networking.ApiAssertion
 import com.aegis.platform.networking.ApiStudioEngine
 import com.aegis.platform.networking.ItToolsEngine
+import com.aegis.platform.security.AuthenticatorImporter
 import com.aegis.platform.security.CryptoEngine
 import com.aegis.platform.security.IsolatedVaultStore
+import com.aegis.platform.security.KdbxImporter
 import com.aegis.platform.security.OtpAccount
 import com.aegis.platform.security.TotpGenerator
 import com.aegis.platform.security.VaultRecord
@@ -73,5 +75,18 @@ class AegisUnitTests {
             body = """{"ok":true}"""
         )
         assertTrue(results.all { it.passed })
+    }
+
+    @Test
+    fun twoFaAndKeePassImporters() {
+        val twoFas = """{"services":[{"name":"GitHub","secret":"JBSWY3DPEHPK3PXP","otp":{"issuer":"GitHub","account":"alice"}}]}"""
+        val parsed2Fas = AuthenticatorImporter.importFromFileBytes(twoFas.encodeToByteArray())
+        assertEquals(1, parsed2Fas.size)
+        assertEquals("GitHub", parsed2Fas.first().issuer)
+
+        val xml = """<KeePassFile><Root><Group><Entry><String><Key>Title</Key><Value>DB</Value></String><String><Key>UserName</Key><Value>root</Value></String><String><Key>Password</Key><Value>pass123</Value></String></Entry></Group></Root></KeePassFile>"""
+        val kdbRecords = KdbxImporter.importData(xml.encodeToByteArray(), "")
+        assertEquals(1, kdbRecords.size)
+        assertEquals("DB", kdbRecords.first().title)
     }
 }

@@ -8,9 +8,23 @@ public struct AegisRootView: View {
 
     public var body: some View {
         NavigationSplitView {
-            List(NavModule.allCases, selection: $state.selectedModule) { mod in
-                Label(mod.rawValue, systemImage: mod.systemImage)
-                    .tag(mod)
+            List(selection: $state.selectedModule) {
+                Section {
+                    HStack(spacing: 10) {
+                        AegisLogoView(size: 36, accent: state.accent.color)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Aegis SecOps").font(.headline)
+                            Text("Unified Platform").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                Section("Modules") {
+                    ForEach(NavModule.allCases) { mod in
+                        Label(mod.rawValue, systemImage: mod.systemImage)
+                            .tag(mod)
+                    }
+                }
             }
             .navigationTitle("Aegis Platform")
         } detail: {

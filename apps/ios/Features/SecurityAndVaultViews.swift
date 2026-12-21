@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import UniformTypeIdentifiers
 import AegisCore
 import AegisSecurity
 
@@ -135,6 +136,11 @@ public struct PasswordVaultView: View {
     @State private var recPass = ""
     @State private var recURL = ""
     @State private var search = ""
+    @State private var showKeepassPicker = false
+    @State private var pendingKeepassData: Data?
+    @State private var keepassPassword = ""
+    @State private var showKeepassPasswordPrompt = false
+    @State private var importBanner = ""
 
     public init(state: AegisAppState) { self.state = state }
 
@@ -181,6 +187,14 @@ public struct PasswordVaultView: View {
                             Text("Duplicates: \(state.vault.duplicatePasswords().count)")
                         }
                         .font(.caption).foregroundStyle(.secondary)
+                        Button {
+                            showKeepassPicker = true
+                        } label: {
+                            Label("Open / Import KeePass (.kdbx / .xml)", systemImage: "doc.badge.plus")
+                        }
+                        if !importBanner.isEmpty {
+                            Text(importBanner).font(.caption).foregroundStyle(state.accent.color)
+                        }
                     }
                     Section("Records (\(filteredRecords.count))") {
                         ForEach(filteredRecords) { rec in
@@ -227,6 +241,52 @@ public struct PasswordVaultView: View {
                         }
                     }
                 }
+                .fileImporter(
+                    isPresented: $showKeepassPicker,
+                    allowedContentTypes: [.data, .xml, .item],
+                    allowsMultipleSelection: false
+                ) { result in
+                    if case .success(let urls) = result, let url = urls.first {
+                        let scoped = url.startAccessingSecurityScopedResource()
+                        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                        if let data = try? Data(contentsOf: url) {
+                            if let txt = String(data: data, encoding: .utf8), txt.contains("<KeePassFile>") {
+                                do {
+                                    let imported = try KDBXImporter.importData(data, masterPassword: "")
+                                    for r in imported { try? state.vault.addOrUpdate(r) }
+                                    importBanner = "Imported \(imported.count) KeePass XML entries."
+                                } catch {
+                                    importBanner = error.localizedDescription
+                                }
+                            } else {
+                                pendingKeepassData = data
+                                showKeepassPasswordPrompt = true
+                            }
+                        }
+                    }
+                }
+                .alert("KeePass Master Password", isPresented: $showKeepassPasswordPrompt) {
+                    SecureField("Master Password", text: $keepassPassword)
+                    Button("Cancel", role: .cancel) {
+                        pendingKeepassData = nil
+                        keepassPassword = ""
+                    }
+                    Button("Decrypt & Import") {
+                        if let data = pendingKeepassData {
+                            do {
+                                let imported = try KDBXImporter.importData(data, masterPassword: keepassPassword)
+                                for r in imported { try? state.vault.addOrUpdate(r) }
+                                importBanner = "Imported \(imported.count) KeePass (.kdbx) entries."
+                            } catch {
+                                importBanner = error.localizedDescription
+                            }
+                        }
+                        pendingKeepassData = nil
+                        keepassPassword = ""
+                    }
+                } message: {
+                    Text("Enter the master password for your KeePass (.kdbx) database.")
+                }
             }
         }
         .navigationTitle("Password Vault")
@@ -245,6 +305,9 @@ public struct AuthenticatorView: View {
     @ObservedObject var state: AegisAppState
     @State private var now = Date()
     @State private var showAdd = false
+    @State private var showQRScanner = false
+    @State private var showImportPicker = false
+    @State private var importMessage = ""
     @State private var issuer = ""
     @State private var account = ""
     @State private var secret = ""
@@ -256,6 +319,13 @@ public struct AuthenticatorView: View {
 
     public var body: some View {
         List {
+            if !importMessage.isEmpty {
+                Section {
+                    Text(importMessage)
+                        .font(.caption)
+                        .foregroundStyle(state.accent.color)
+                }
+            }
             ForEach(state.otpAccounts) { item in
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
@@ -280,16 +350,64 @@ public struct AuthenticatorView: View {
         .onReceive(timer) { now = $0 }
         .navigationTitle("Authenticator (2FA)")
         .toolbar {
-            Button { showAdd = true } label: { Image(systemName: "plus") }
+            ToolbarItemGroup {
+                Button { showQRScanner = true } label: { Image(systemName: "qrcode.viewfinder") }
+                Button { showImportPicker = true } label: { Image(systemName: "square.and.arrow.down") }
+                Button { showAdd = true } label: { Image(systemName: "plus") }
+            }
+        }
+        .sheet(isPresented: $showQRScanner) {
+            NavigationStack {
+                QRScannerSheet { code in
+                    handleScannedOrPastedURI(code)
+                }
+                .navigationTitle("Scan 2FA QR Code")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showQRScanner = false } }
+                }
+            }
+        }
+        .fileImporter(
+            isPresented: $showImportPicker,
+            allowedContentTypes: [.json, .plainText, .commaSeparatedText, .data],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let url = urls.first {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                if let data = try? Data(contentsOf: url) {
+                    do {
+                        let imported = try AuthenticatorImporter.importFromFileData(data)
+                        state.otpAccounts.append(contentsOf: imported)
+                        importMessage = "Imported \(imported.count) 2FA account(s) (2FAS / Google / Microsoft)."
+                    } catch {
+                        importMessage = error.localizedDescription
+                    }
+                }
+            }
         }
         .sheet(isPresented: $showAdd) {
             NavigationStack {
                 Form {
-                    Section("Import otpauth:// URI") {
-                        TextField("otpauth://totp/...", text: $otpauthURI)
+                    Section("Scan or Import") {
+                        Button {
+                            showAdd = false
+                            showQRScanner = true
+                        } label: {
+                            Label("Scan QR Code with Camera", systemImage: "qrcode.viewfinder")
+                        }
+                        Button {
+                            showAdd = false
+                            showImportPicker = true
+                        } label: {
+                            Label("Import 2FAS / Google / Microsoft File", systemImage: "doc.badge.plus")
+                        }
+                    }
+                    Section("Paste otpauth:// or Google Migration URI") {
+                        TextField("otpauth://totp/... or otpauth-migration://...", text: $otpauthURI)
                         Button("Parse URI") {
-                            if let parsed = TOTPGenerator.parseOTPAuthURI(otpauthURI) {
-                                state.otpAccounts.append(parsed)
+                            if handleScannedOrPastedURI(otpauthURI) {
+                                otpauthURI = ""
                                 showAdd = false
                             }
                         }
@@ -313,5 +431,23 @@ public struct AuthenticatorView: View {
                 }
             }
         }
+    }
+
+    @discardableResult
+    private func handleScannedOrPastedURI(_ uri: String) -> Bool {
+        if uri.lowercased().hasPrefix("otpauth-migration://") {
+            let migrated = AuthenticatorImporter.parseGoogleMigrationURI(uri)
+            if !migrated.isEmpty {
+                state.otpAccounts.append(contentsOf: migrated)
+                importMessage = "Imported \(migrated.count) account(s) from Google Authenticator QR."
+                return true
+            }
+        } else if let parsed = TOTPGenerator.parseOTPAuthURI(uri) {
+            state.otpAccounts.append(parsed)
+            importMessage = "Added \(parsed.issuer) (\(parsed.accountName))."
+            return true
+        }
+        importMessage = "Unsupported QR code or URI format."
+        return false
     }
 }

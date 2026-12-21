@@ -23,6 +23,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import com.aegis.platform.R
 import com.aegis.platform.core.*
 import com.aegis.platform.database.LocalDatabase
 import com.aegis.platform.hardware.AndroidHardwareLabManager
@@ -31,6 +38,7 @@ import com.aegis.platform.security.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
 
 enum class AndroidNavModule(val title: String, val icon: ImageVector) {
     DASHBOARD("Dashboard", Icons.Default.Dashboard),
@@ -48,19 +56,34 @@ enum class AndroidNavModule(val title: String, val icon: ImageVector) {
     SETTINGS("Admin & Settings", Icons.Default.Settings)
 }
 
+@Composable
+fun AegisLogo(sizeDp: Int = 40) {
+    Image(
+        painter = painterResource(id = R.drawable.ic_aegis_logo),
+        contentDescription = "Aegis SecOps Logo",
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .clip(RoundedCornerShape((sizeDp / 4).dp))
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AegisPlatformApp(
     db: LocalDatabase,
     vaultFile: File,
-    hardwareLab: AndroidHardwareLabManager
+    hardwareLab: AndroidHardwareLabManager,
+    serverManager: ServerManager
 ) {
     var selectedModule by remember { mutableStateOf(AndroidNavModule.DASHBOARD) }
     var language by remember { mutableStateOf(AppLanguage.ENGLISH) }
     var accent by remember { mutableStateOf(AccentPreset.CYBER_CYAN) }
     var darkTheme by remember { mutableStateOf(true) }
-    var serverUrl by remember { mutableStateOf("") }
+    var servers by remember { mutableStateOf(serverManager.loadServers()) }
+    var selectedServerId by remember { mutableStateOf(servers.firstOrNull()?.id) }
     var backendStatus by remember { mutableStateOf("Disconnected (Offline-First)") }
+    var showAddServerDialog by remember { mutableStateOf(false) }
+    val deviceId = remember { UUID.randomUUID().toString() }
 
     var tasks by remember { mutableStateOf(db.fetchTasks()) }
     var findings by remember { mutableStateOf(db.fetchFindings()) }
@@ -98,7 +121,17 @@ fun AegisPlatformApp(
                 drawerState = drawerState,
                 drawerContent = {
                     ModalDrawerSheet {
-                        Text("Aegis SecOps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            AegisLogo(40)
+                            Column {
+                                Text("Aegis SecOps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text("Unified Platform", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                         HorizontalDivider()
                         LazyColumn {
                             items(AndroidNavModule.entries) { mod ->
@@ -134,9 +167,11 @@ fun AegisPlatformApp(
                             AndroidNavModule.DASHBOARD -> DashboardScreen(
                                 db = db,
                                 backendStatus = backendStatus,
+                                activeServer = servers.firstOrNull { it.id == selectedServerId },
                                 findingsCount = findings.size,
                                 tasksCount = tasks.size,
                                 assetsCount = assets.size,
+                                onAddServer = { showAddServerDialog = true },
                                 onNavigate = { selectedModule = it }
                             )
                             AndroidNavModule.CYBERSECURITY -> CybersecurityScreen(findings) { f ->
@@ -165,13 +200,103 @@ fun AegisPlatformApp(
                                 onThemeChange = { darkTheme = it },
                                 accent = accent,
                                 onAccentChange = { accent = it },
-                                serverUrl = serverUrl,
-                                onServerUrlChange = { serverUrl = it },
+                                servers = servers,
+                                selectedServerId = selectedServerId,
+                                onSelectServer = { id ->
+                                    selectedServerId = id
+                                    val srv = servers.firstOrNull { it.id == id }
+                                    if (srv != null) {
+                                        scope.launch {
+                                            serverManager.checkHealth(srv).onSuccess { (ver, profs) ->
+                                                servers = servers.map {
+                                                    if (it.id == id) it.copy(backendVersion = ver, enabledProfiles = profs) else it
+                                                }
+                                                serverManager.saveServers(servers)
+                                                backendStatus = "Connected (v$ver)"
+                                            }.onFailure {
+                                                backendStatus = "Error: ${it.message}"
+                                            }
+                                        }
+                                    }
+                                },
+                                onAddServer = { showAddServerDialog = true },
+                                onDeleteServer = { id ->
+                                    servers = servers.filterNot { it.id == id }
+                                    serverManager.saveServers(servers)
+                                    if (selectedServerId == id) {
+                                        selectedServerId = servers.firstOrNull()?.id
+                                        if (servers.isEmpty()) backendStatus = "Disconnected (Offline-First)"
+                                    }
+                                },
+                                onPairActive = {
+                                    val srv = servers.firstOrNull { it.id == selectedServerId }
+                                    if (srv != null) {
+                                        scope.launch {
+                                            serverManager.pairDevice(srv, deviceId).onSuccess {
+                                                servers = servers.map { if (it.id == srv.id) it.copy(isPaired = true) else it }
+                                                serverManager.saveServers(servers)
+                                                backendStatus = "Paired & Connected"
+                                            }.onFailure {
+                                                backendStatus = "Pair failed: ${it.message}"
+                                            }
+                                        }
+                                    }
+                                },
                                 backendStatus = backendStatus
                             )
                         }
                     }
                 }
+            }
+
+            if (showAddServerDialog) {
+                var srvName by remember { mutableStateOf("") }
+                var srvUrl by remember { mutableStateOf("") }
+                var srvToken by remember { mutableStateOf("") }
+                AlertDialog(
+                    onDismissRequest = { showAddServerDialog = false },
+                    title = { Text("Add Docker Server") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = srvName, onValueChange = { srvName = it }, label = { Text("Server Name (e.g. Proxmox Lab)") })
+                            OutlinedTextField(value = srvUrl, onValueChange = { srvUrl = it }, label = { Text("Server URL (https://host:8443)") })
+                            OutlinedTextField(value = srvToken, onValueChange = { srvToken = it }, label = { Text("Pairing Token") })
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val normalized = serverManager.normalizeUrl(srvUrl)
+                                if (normalized.isNotEmpty()) {
+                                    val entry = DockerServerEntry(
+                                        name = srvName.ifBlank { "Docker Server" },
+                                        serverUrl = normalized,
+                                        pairingToken = srvToken
+                                    )
+                                    servers = servers + entry
+                                    serverManager.saveServers(servers)
+                                    selectedServerId = entry.id
+                                    showAddServerDialog = false
+                                    scope.launch {
+                                        serverManager.checkHealth(entry).onSuccess { (ver, profs) ->
+                                            servers = servers.map {
+                                                if (it.id == entry.id) it.copy(backendVersion = ver, enabledProfiles = profs) else it
+                                            }
+                                            serverManager.saveServers(servers)
+                                            backendStatus = "Connected (v$ver)"
+                                        }.onFailure {
+                                            backendStatus = "Saved (Unreachable: ${it.message})"
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = srvUrl.isNotBlank()
+                        ) { Text("Save & Test") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAddServerDialog = false }) { Text("Cancel") }
+                    }
+                )
             }
         }
     }
@@ -181,15 +306,27 @@ fun AegisPlatformApp(
 private fun DashboardScreen(
     db: LocalDatabase,
     backendStatus: String,
+    activeServer: DockerServerEntry?,
     findingsCount: Int,
     tasksCount: Int,
     assetsCount: Int,
+    onAddServer: () -> Unit,
     onNavigate: (AndroidNavModule) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     val results = remember(query) { db.search(query) }
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                AegisLogo(44)
+                Column(Modifier.weight(1f)) {
+                    Text("Aegis SecOps Platform", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(activeServer?.serverUrl ?: "Offline-First Mode", style = MaterialTheme.typography.bodySmall)
+                }
+                Button(onClick = onAddServer) { Text("Add Server") }
+            }
+        }
         item {
             OutlinedTextField(
                 value = query,
@@ -277,12 +414,63 @@ private fun CybersecurityScreen(findings: List<SecurityFinding>, onAdd: (Securit
 
 @Composable
 private fun VaultScreen(store: IsolatedVaultStore) {
+    val context = LocalContext.current
     var masterPass by remember { mutableStateOf("") }
     var unlocked by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var importStatus by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
+    var pendingKdbxBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var kdbxPass by remember { mutableStateOf("") }
+
+    val kdbxPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            if (bytes != null) {
+                val text = runCatching { bytes.decodeToString() }.getOrNull()
+                if (text != null && text.contains("<KeePassFile>")) {
+                    runCatching { KdbxImporter.importData(bytes, "") }
+                        .onSuccess { list ->
+                            list.forEach { store.addRecord(it) }
+                            importStatus = "Imported ${list.size} KeePass XML entries."
+                        }
+                        .onFailure { importStatus = "Import failed: ${it.message}" }
+                } else {
+                    pendingKdbxBytes = bytes
+                }
+            }
+        }
+    }
+
+    if (pendingKdbxBytes != null) {
+        AlertDialog(
+            onDismissRequest = { pendingKdbxBytes = null; kdbxPass = "" },
+            title = { Text("KeePass (.kdbx) Password") },
+            text = {
+                OutlinedTextField(value = kdbxPass, onValueChange = { kdbxPass = it }, label = { Text("Master Password") })
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val data = pendingKdbxBytes
+                    pendingKdbxBytes = null
+                    if (data != null) {
+                        runCatching { KdbxImporter.importData(data, kdbxPass) }
+                            .onSuccess { list ->
+                                list.forEach { store.addRecord(it) }
+                                importStatus = "Imported ${list.size} KeePass (.kdbx) entries."
+                            }
+                            .onFailure { importStatus = "Decrypt failed: ${it.message}" }
+                    }
+                    kdbxPass = ""
+                }) { Text("Decrypt & Import") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingKdbxBytes = null; kdbxPass = "" }) { Text("Cancel") }
+            }
+        )
+    }
 
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!unlocked) {
@@ -297,7 +485,11 @@ private fun VaultScreen(store: IsolatedVaultStore) {
                 Text(if (store.exists) "Unlock Vault" else "Create Encrypted Vault")
             }
         } else {
-            Button(onClick = { store.lock(); unlocked = false }) { Text("Lock Vault") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { store.lock(); unlocked = false }) { Text("Lock Vault") }
+                OutlinedButton(onClick = { kdbxPicker.launch(arrayOf("*/*")) }) { Text("Open KeePass (.kdbx/.xml)") }
+            }
+            if (importStatus.isNotEmpty()) Text(importStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Record Title") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = user, onValueChange = { user = it }, label = { Text("Username") }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -326,9 +518,50 @@ private fun VaultScreen(store: IsolatedVaultStore) {
 
 @Composable
 private fun AuthenticatorScreen(accounts: List<OtpAccount>, onAdd: (OtpAccount) -> Unit) {
+    val context = LocalContext.current
     var epochSec by remember { mutableStateOf(System.currentTimeMillis() / 1000L) }
     var issuer by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
+    var uriInput by remember { mutableStateOf("") }
+    var showQrScanner by remember { mutableStateOf(false) }
+    var importMsg by remember { mutableStateOf("") }
+
+    val twoFaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            if (bytes != null) {
+                val imported = AuthenticatorImporter.importFromFileBytes(bytes)
+                imported.forEach { onAdd(it) }
+                importMsg = if (imported.isNotEmpty()) {
+                    "Imported ${imported.size} 2FA account(s) (2FAS / Google / Microsoft)."
+                } else {
+                    "No valid 2FA accounts found in file."
+                }
+            }
+        }
+    }
+
+    if (showQrScanner) {
+        QrScannerDialog(
+            onDismiss = { showQrScanner = false },
+            onQrScanned = { raw ->
+                showQrScanner = false
+                if (raw.startsWith("otpauth-migration://", ignoreCase = true)) {
+                    val list = AuthenticatorImporter.parseGoogleMigrationUri(raw)
+                    list.forEach { onAdd(it) }
+                    importMsg = "Imported ${list.size} account(s) from Google Authenticator QR."
+                } else {
+                    val acc = AuthenticatorImporter.parseOtpAuthUri(raw)
+                    if (acc != null) {
+                        onAdd(acc)
+                        importMsg = "Added ${acc.issuer} (${acc.accountName})."
+                    } else {
+                        importMsg = "Unsupported QR code."
+                    }
+                }
+            }
+        )
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -339,6 +572,27 @@ private fun AuthenticatorScreen(accounts: List<OtpAccount>, onAdd: (OtpAccount) 
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { showQrScanner = true }) { Text("Scan QR") }
+                OutlinedButton(onClick = { twoFaPicker.launch(arrayOf("*/*")) }) { Text("Import 2FAS/Google/MS") }
+            }
+            if (importMsg.isNotEmpty()) Text(importMsg, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value = uriInput, onValueChange = { uriInput = it }, label = { Text("Paste otpauth:// or otpauth-migration://") }, modifier = Modifier.fillMaxWidth())
+            Button(onClick = {
+                if (uriInput.startsWith("otpauth-migration://", ignoreCase = true)) {
+                    val list = AuthenticatorImporter.parseGoogleMigrationUri(uriInput)
+                    list.forEach { onAdd(it) }
+                    importMsg = "Imported ${list.size} Google Authenticator account(s)."
+                    uriInput = ""
+                } else {
+                    AuthenticatorImporter.parseOtpAuthUri(uriInput)?.let {
+                        onAdd(it)
+                        importMsg = "Added ${it.issuer}."
+                        uriInput = ""
+                    }
+                }
+            }, enabled = uriInput.isNotBlank()) { Text("Import URI") }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             OutlinedTextField(value = issuer, onValueChange = { issuer = it }, label = { Text("Issuer") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = secret, onValueChange = { secret = it }, label = { Text("Base32 Secret") }, modifier = Modifier.fillMaxWidth())
             Button(onClick = {
@@ -541,26 +795,68 @@ private fun SettingsScreen(
     onThemeChange: (Boolean) -> Unit,
     accent: AccentPreset,
     onAccentChange: (AccentPreset) -> Unit,
-    serverUrl: String,
-    onServerUrlChange: (String) -> Unit,
+    servers: List<DockerServerEntry>,
+    selectedServerId: String?,
+    onSelectServer: (String) -> Unit,
+    onAddServer: () -> Unit,
+    onDeleteServer: (String) -> Unit,
+    onPairActive: () -> Unit,
     backendStatus: String
 ) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Dark Theme", modifier = Modifier.weight(1f))
-            Switch(checked = darkTheme, onCheckedChange = onThemeChange)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppLanguage.entries.forEach { lang ->
-                FilterChip(selected = language == lang, onClick = { onLanguageChange(lang) }, label = { Text(lang.displayName) })
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AegisLogo(48)
+                Column {
+                    Text("Aegis SecOps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Unified Native IT & Cybersecurity Platform", style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AccentPreset.entries.take(3).forEach { preset ->
-                FilterChip(selected = accent == preset, onClick = { onAccentChange(preset) }, label = { Text(preset.label) })
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Dark Theme", modifier = Modifier.weight(1f))
+                Switch(checked = darkTheme, onCheckedChange = onThemeChange)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppLanguage.entries.forEach { lang ->
+                    FilterChip(selected = language == lang, onClick = { onLanguageChange(lang) }, label = { Text(lang.displayName) })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AccentPreset.entries.take(3).forEach { preset ->
+                    FilterChip(selected = accent == preset, onClick = { onAccentChange(preset) }, label = { Text(preset.label) })
+                }
             }
         }
-        OutlinedTextField(value = serverUrl, onValueChange = onServerUrlChange, label = { Text("Backend Gateway URL") }, modifier = Modifier.fillMaxWidth())
-        Text("Status: $backendStatus", style = MaterialTheme.typography.bodySmall)
+        item {
+            HorizontalDivider()
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("Docker Backend Servers (${servers.size})", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Button(onClick = onAddServer) { Text("Add Server") }
+            }
+            Text("Status: $backendStatus", style = MaterialTheme.typography.bodySmall)
+        }
+        items(servers) { srv ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(srv.name, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        if (selectedServerId == srv.id) {
+                            Text("Active", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    Text(srv.serverUrl, style = MaterialTheme.typography.bodySmall)
+                    Text("Profiles: ${srv.enabledProfiles.joinToString(", ")}", style = MaterialTheme.typography.labelSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { onSelectServer(srv.id) }) { Text("Test / Use") }
+                        if (selectedServerId == srv.id) {
+                            OutlinedButton(onClick = onPairActive) { Text("Pair Device") }
+                        }
+                        TextButton(onClick = { onDeleteServer(srv.id) }) { Text("Remove") }
+                    }
+                }
+            }
+        }
     }
 }

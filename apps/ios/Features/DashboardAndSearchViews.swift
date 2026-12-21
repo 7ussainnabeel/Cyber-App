@@ -4,6 +4,10 @@ import AegisSynchronization
 
 public struct DashboardView: View {
     @ObservedObject var state: AegisAppState
+    @State private var showAddServer = false
+    @State private var srvName = ""
+    @State private var srvURL = ""
+    @State private var srvToken = ""
 
     public init(state: AegisAppState) {
         self.state = state
@@ -12,6 +16,27 @@ public struct DashboardView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                // Brand Header
+                HStack(spacing: 12) {
+                    AegisLogoView(size: 44, accent: state.accent.color)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Aegis SecOps Platform")
+                            .font(.title3.bold())
+                        Text(state.syncEngine.profile.serverURL.isEmpty
+                             ? L10n.text("Offline-First Mode", ar: "الوضع المحلي بدون خادم", lang: state.language)
+                             : state.syncEngine.profile.serverURL)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        showAddServer = true
+                    } label: {
+                        Label(L10n.text("Add Server", ar: "إضافة خادم", lang: state.language), systemImage: "server.rack")
+                            .font(.caption.bold())
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
                 // Global Search Bar
                 HStack {
                     Image(systemName: "magnifyingglass")
@@ -126,6 +151,43 @@ public struct DashboardView: View {
             .padding()
         }
         .navigationTitle("Aegis SecOps")
+        .sheet(isPresented: $showAddServer) {
+            NavigationStack {
+                Form {
+                    Section("Docker Backend Server") {
+                        TextField("Server Name (e.g. Proxmox Lab)", text: $srvName)
+                        TextField("Server URL (e.g. https://192.168.1.50:8443)", text: $srvURL)
+                            #if os(iOS)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                        SecureField("Pairing Token (AEGIS_PAIRING_TOKEN)", text: $srvToken)
+                    }
+                    Section {
+                        Text("Connects to the Aegis Gateway running via docker-compose.yml on your Linux host.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .navigationTitle("Add Docker Server")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { showAddServer = false }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save & Test") {
+                            state.syncEngine.addServer(name: srvName, urlString: srvURL, pairingToken: srvToken)
+                            Task { await state.syncEngine.checkHealth() }
+                            srvName = ""
+                            srvURL = ""
+                            srvToken = ""
+                            showAddServer = false
+                        }
+                        .disabled(srvURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+            }
+        }
     }
 }
 

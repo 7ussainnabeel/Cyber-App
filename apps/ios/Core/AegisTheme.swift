@@ -51,3 +51,45 @@ public struct L10n {
         lang == .arabic ? ar : en
     }
 }
+
+public struct AegisLogoView: View {
+    public var size: CGFloat
+    public var accent: Color
+
+    public init(size: CGFloat = 40, accent: Color = AccentPreset.cyberCyan.color) {
+        self.size = size
+        self.accent = accent
+    }
+
+    public var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.06, green: 0.10, blue: 0.18), Color(red: 0.09, green: 0.16, blue: 0.28)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                        .stroke(accent.opacity(0.65), lineWidth: max(1, size * 0.03))
+                )
+
+            Image(systemName: "shield.lefthalf.filled")
+                .resizable()
+                .scaledToFit()
+                .frame(width: size * 0.56, height: size * 0.56)
+                .foregroundStyle(
+                    LinearGradient(colors: [accent, .white.opacity(0.9)], startPoint: .top, endPoint: .bottom)
+                )
+
+            Circle()
+                .fill(accent)
+                .frame(width: size * 0.14, height: size * 0.14)
+                .offset(y: -size * 0.02)
+        }
+        .frame(width: size, height: size)
+        .accessibilityLabel("Aegis SecOps Logo")
+    }
+}
