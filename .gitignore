@@ -29,6 +29,9 @@ apps/android/**/build/
 
 # Secrets & Environment
 .env
+AEGIS_CREDENTIALS_30DAYS.txt
+backend/AEGIS_CREDENTIALS_30DAYS.txt
+backend/configuration/certs/
 *.pem
 *.key
 *.p12
