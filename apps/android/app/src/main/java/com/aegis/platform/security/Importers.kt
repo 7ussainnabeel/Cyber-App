@@ -245,7 +245,9 @@ object KdbxImporter {
         var transformSeed = ByteArray(0)
         var transformRounds = 6000L
         var iv = ByteArray(0)
+        var protectedStreamKey = ByteArray(0)
         var streamStart = ByteArray(0)
+        var innerStreamId = 2
 
         while (offset + 3 <= bytes.size) {
             val fieldId = bytes[offset].toInt() and 0xFF
@@ -260,7 +262,9 @@ object KdbxImporter {
                 5 -> transformSeed = fieldData
                 6 -> if (fieldData.size >= 8) transformRounds = ByteBuffer.wrap(fieldData).order(ByteOrder.LITTLE_ENDIAN).getLong(0)
                 7 -> iv = fieldData
+                8 -> protectedStreamKey = fieldData
                 9 -> streamStart = fieldData
+                10 -> if (fieldData.size >= 4) innerStreamId = ByteBuffer.wrap(fieldData).order(ByteOrder.LITTLE_ENDIAN).getInt(0)
             }
         }
 
@@ -288,7 +292,10 @@ object KdbxImporter {
         val xmlBytes = if (compression == 1) {
             GZIPInputStream(ByteArrayInputStream(inner)).readBytes()
         } else inner
-        return parseKeePassXml(xmlBytes.decodeToString())
+        val salsa = if (innerStreamId == 2 && protectedStreamKey.isNotEmpty()) {
+            Salsa20Stream(sha.digest(protectedStreamKey))
+        } else null
+        return parseKeePassXml(xmlBytes.decodeToString(), salsa)
     }
 
     private fun unpackHashedBlocks(data: ByteArray): ByteArray {
@@ -305,7 +312,7 @@ object KdbxImporter {
         return out.toByteArray()
     }
 
-    fun parseKeePassXml(xml: String): List<VaultRecord> {
+    fun parseKeePassXml(xml: String, salsa: Salsa20Stream? = null): List<VaultRecord> {
         val records = mutableListOf<VaultRecord>()
         val entryBlocks = xml.split("<Entry>").drop(1)
         for (block in entryBlocks) {
@@ -322,10 +329,19 @@ object KdbxImporter {
                 val vClose = if (vTag >= 0) part.indexOf(">", vTag) else -1
                 val vEnd = part.indexOf("</Value>")
                 if (vClose >= 0 && vEnd > vClose) {
-                    fields[key] = part.substring(vClose + 1, vEnd)
+                    val attrs = part.substring(vTag, vClose)
+                    var value = part.substring(vClose + 1, vEnd)
                         .replace("&amp;", "&")
                         .replace("&lt;", "<")
                         .replace("&gt;", ">")
+                        .replace("&quot;", "\"")
+                    if (salsa != null && (attrs.contains("Protected=\"True\"") || attrs.contains("ProtectInMemory=\"True\""))) {
+                        runCatching {
+                            val cipher = Base64.getDecoder().decode(value)
+                            value = salsa.xor(cipher).decodeToString()
+                        }
+                    }
+                    fields[key] = value
                 }
             }
             val title = fields["Title"].orEmpty()
@@ -344,5 +360,95 @@ object KdbxImporter {
             }
         }
         return records
+    }
+
+    fun exportKeePassXml(records: List<VaultRecord>): String {
+        fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+        val entries = records.joinToString("\n") { r ->
+            """
+            <Entry>
+              <String><Key>Title</Key><Value>${esc(r.title)}</Value></String>
+              <String><Key>UserName</Key><Value>${esc(r.username)}</Value></String>
+              <String><Key>Password</Key><Value>${esc(r.password)}</Value></String>
+              <String><Key>URL</Key><Value>${esc(r.url)}</Value></String>
+              <String><Key>Notes</Key><Value>${esc(r.notes)}</Value></String>
+            </Entry>
+            """.trimIndent()
+        }
+        return """<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<KeePassFile>
+  <Root>
+    <Group>
+      <Name>Aegis Vault</Name>
+$entries
+    </Group>
+  </Root>
+</KeePassFile>"""
+    }
+}
+
+class Salsa20Stream(key: ByteArray) {
+    private val state = IntArray(16)
+    private var keyStream = ByteArray(64)
+    private var pos = 64
+
+    init {
+        val k = key.copyOf(32)
+        val iv = byteArrayOf(0xE8.toByte(), 0x30, 0x09, 0x4B, 0x97.toByte(), 0x20, 0x5D, 0x2A)
+        fun u32(b: ByteArray, i: Int) =
+            (b[i].toInt() and 0xFF) or ((b[i + 1].toInt() and 0xFF) shl 8) or
+                ((b[i + 2].toInt() and 0xFF) shl 16) or ((b[i + 3].toInt() and 0xFF) shl 24)
+        state[0] = 0x61707865; state[1] = u32(k, 0); state[2] = u32(k, 4); state[3] = u32(k, 8)
+        state[4] = u32(k, 12); state[5] = 0x3320646E; state[6] = u32(iv, 0); state[7] = u32(iv, 4)
+        state[8] = 0; state[9] = 0; state[10] = 0x79622D32; state[11] = u32(k, 16)
+        state[12] = u32(k, 20); state[13] = u32(k, 24); state[14] = u32(k, 28); state[15] = 0x6B206574
+    }
+
+    fun xor(data: ByteArray): ByteArray {
+        val out = ByteArray(data.size)
+        for (i in data.indices) {
+            if (pos >= 64) {
+                refill()
+                pos = 0
+            }
+            out[i] = (data[i].toInt() xor keyStream[pos].toInt()).toByte()
+            pos++
+        }
+        return out
+    }
+
+    private fun refill() {
+        val x = state.clone()
+        fun rotl(v: Int, n: Int) = (v shl n) or (v ushr (32 - n))
+        repeat(10) {
+            x[4] = x[4] xor rotl(x[0] + x[12], 7); x[8] = x[8] xor rotl(x[4] + x[0], 9)
+            x[12] = x[12] xor rotl(x[8] + x[4], 13); x[0] = x[0] xor rotl(x[12] + x[8], 18)
+            x[9] = x[9] xor rotl(x[5] + x[1], 7); x[13] = x[13] xor rotl(x[9] + x[5], 9)
+            x[1] = x[1] xor rotl(x[13] + x[9], 13); x[5] = x[5] xor rotl(x[1] + x[13], 18)
+            x[14] = x[14] xor rotl(x[10] + x[6], 7); x[2] = x[2] xor rotl(x[14] + x[10], 9)
+            x[6] = x[6] xor rotl(x[2] + x[14], 13); x[10] = x[10] xor rotl(x[6] + x[2], 18)
+            x[3] = x[3] xor rotl(x[15] + x[11], 7); x[7] = x[7] xor rotl(x[3] + x[15], 9)
+            x[11] = x[11] xor rotl(x[7] + x[3], 13); x[15] = x[15] xor rotl(x[11] + x[7], 18)
+
+            x[1] = x[1] xor rotl(x[0] + x[3], 7); x[2] = x[2] xor rotl(x[1] + x[0], 9)
+            x[3] = x[3] xor rotl(x[2] + x[1], 13); x[0] = x[0] xor rotl(x[3] + x[2], 18)
+            x[6] = x[6] xor rotl(x[5] + x[4], 7); x[7] = x[7] xor rotl(x[6] + x[5], 9)
+            x[4] = x[4] xor rotl(x[7] + x[6], 13); x[5] = x[5] xor rotl(x[4] + x[7], 18)
+            x[11] = x[11] xor rotl(x[10] + x[9], 7); x[8] = x[8] xor rotl(x[11] + x[10], 9)
+            x[9] = x[9] xor rotl(x[8] + x[11], 13); x[10] = x[10] xor rotl(x[9] + x[8], 18)
+            x[12] = x[12] xor rotl(x[15] + x[14], 7); x[13] = x[13] xor rotl(x[12] + x[15], 9)
+            x[14] = x[14] xor rotl(x[13] + x[12], 13); x[15] = x[15] xor rotl(x[14] + x[13], 18)
+        }
+        val stream = ByteArray(64)
+        for (i in 0 until 16) {
+            val w = x[i] + state[i]
+            stream[i * 4] = (w and 0xFF).toByte()
+            stream[i * 4 + 1] = ((w ushr 8) and 0xFF).toByte()
+            stream[i * 4 + 2] = ((w ushr 16) and 0xFF).toByte()
+            stream[i * 4 + 3] = ((w ushr 24) and 0xFF).toByte()
+        }
+        keyStream = stream
+        state[8]++
+        if (state[8] == 0) state[9]++
     }
 }

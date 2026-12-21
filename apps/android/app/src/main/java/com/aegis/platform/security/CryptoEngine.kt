@@ -199,6 +199,18 @@ class IsolatedVaultStore(private val file: File) {
         save()
     }
 
+    fun updateRecord(record: VaultRecord) {
+        check(isUnlocked) { "Vault is locked" }
+        records = records.map { if (it.id == record.id) record else it }
+        save()
+    }
+
+    fun deleteRecord(id: String) {
+        check(isUnlocked) { "Vault is locked" }
+        records = records.filterNot { it.id == id }
+        save()
+    }
+
     private fun save() {
         val key = cachedKey ?: error("Vault locked")
         val salt = cachedSalt ?: error("Vault locked")

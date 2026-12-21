@@ -141,6 +141,10 @@ public struct PasswordVaultView: View {
     @State private var keepassPassword = ""
     @State private var showKeepassPasswordPrompt = false
     @State private var importBanner = ""
+    @State private var revealedIds: Set<UUID> = []
+    @State private var editingRecord: VaultRecord?
+    @State private var showExportSheet = false
+    @State private var exportedXML = ""
 
     public init(state: AegisAppState) { self.state = state }
 
@@ -192,19 +196,85 @@ public struct PasswordVaultView: View {
                         } label: {
                             Label("Open / Import KeePass (.kdbx / .xml)", systemImage: "doc.badge.plus")
                         }
+                        if !state.vault.records.isEmpty {
+                            Button {
+                                exportedXML = KDBXImporter.exportKeePassXML(state.vault.records)
+                                showExportSheet = true
+                            } label: {
+                                Label("Export KeePass XML", systemImage: "square.and.arrow.up")
+                            }
+                        }
                         if !importBanner.isEmpty {
                             Text(importBanner).font(.caption).foregroundStyle(state.accent.color)
                         }
                     }
                     Section("Records (\(filteredRecords.count))") {
                         ForEach(filteredRecords) { rec in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(rec.title).font(.headline)
-                                Text(rec.username).font(.subheadline).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text(rec.title).font(.headline)
+                                    Spacer()
+                                    Button {
+                                        editingRecord = rec
+                                    } label: {
+                                        Image(systemName: "pencil.circle")
+                                    }
+                                    .buttonStyle(.borderless)
+                                }
+                                if !rec.username.isEmpty {
+                                    Text("User: \(rec.username)")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                                if !rec.password.isEmpty {
+                                    HStack(spacing: 8) {
+                                        Text(revealedIds.contains(rec.id) ? rec.password : String(repeating: "•", count: min(max(rec.password.count, 8), 16)))
+                                            .font(.system(.subheadline, design: .monospaced))
+                                            .textSelection(.enabled)
+                                        Spacer()
+                                        Button {
+                                            if revealedIds.contains(rec.id) {
+                                                revealedIds.remove(rec.id)
+                                            } else {
+                                                revealedIds.insert(rec.id)
+                                            }
+                                        } label: {
+                                            Image(systemName: revealedIds.contains(rec.id) ? "eye.slash" : "eye")
+                                        }
+                                        .buttonStyle(.borderless)
+                                    }
+                                }
                                 if !rec.url.isEmpty {
                                     Text(rec.url).font(.caption).foregroundStyle(state.accent.color)
                                 }
                             }
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                editingRecord = rec
+                            }
+                        }
+                    }
+                }
+                .sheet(item: $editingRecord) { rec in
+                    VaultRecordEditorSheet(record: rec) { updated in
+                        try? state.vault.addOrUpdate(updated)
+                        importBanner = "Updated '\(updated.title)'."
+                    } onDelete: {
+                        try? state.vault.delete(id: rec.id)
+                        importBanner = "Deleted '\(rec.title)'."
+                    }
+                }
+                .sheet(isPresented: $showExportSheet) {
+                    NavigationStack {
+                        ScrollView {
+                            Text(exportedXML)
+                                .font(.system(.caption, design: .monospaced))
+                                .textSelection(.enabled)
+                                .padding()
+                        }
+                        .navigationTitle("KeePass XML Export")
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Done") { showExportSheet = false } }
                         }
                     }
                 }
@@ -297,6 +367,56 @@ public struct PasswordVaultView: View {
         return state.vault.records.filter {
             $0.title.localizedCaseInsensitiveContains(search) ||
             $0.username.localizedCaseInsensitiveContains(search)
+        }
+    }
+}
+
+private struct VaultRecordEditorSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: VaultRecord
+    let onSave: (VaultRecord) -> Void
+    let onDelete: () -> Void
+
+    init(record: VaultRecord, onSave: @escaping (VaultRecord) -> Void, onDelete: @escaping () -> Void) {
+        _draft = State(initialValue: record)
+        self.onSave = onSave
+        self.onDelete = onDelete
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Title", text: $draft.title)
+                TextField("Username / Email", text: $draft.username)
+                HStack {
+                    TextField("Password", text: $draft.password)
+                        .font(.system(.body, design: .monospaced))
+                    Button("Generate") {
+                        draft.password = CryptoEngine().generatePassword(length: 20)
+                    }
+                }
+                TextField("URL", text: $draft.url)
+                TextField("Folder", text: $draft.folder)
+                TextField("Notes", text: $draft.notes, axis: .vertical)
+                    .lineLimit(3...6)
+                Section {
+                    Button("Delete Record", role: .destructive) {
+                        onDelete()
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle("Edit Vault Record")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(draft)
+                        dismiss()
+                    }
+                    .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
         }
     }
 }

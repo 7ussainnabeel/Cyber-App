@@ -52,7 +52,9 @@ public enum KDBXImporter {
         var transformSeed = Data()
         var transformRounds: UInt64 = 6000
         var encryptionIV = Data()
+        var protectedStreamKey = Data()
         var streamStartBytes = Data()
+        var innerRandomStreamId: UInt32 = 2
 
         while offset + 3 <= data.count {
             let fieldId = data[offset]
@@ -75,8 +77,12 @@ public enum KDBXImporter {
                 if fieldData.count >= 8 { transformRounds = fieldData.readUInt64LE(at: 0) }
             case 7:
                 encryptionIV = fieldData
+            case 8:
+                protectedStreamKey = fieldData
             case 9:
                 streamStartBytes = fieldData
+            case 10:
+                if fieldData.count >= 4 { innerRandomStreamId = fieldData.readUInt32LE(at: 0) }
             default:
                 break
             }
@@ -116,7 +122,10 @@ public enum KDBXImporter {
         guard let xmlText = String(data: xmlData, encoding: .utf8) else {
             throw KDBXError.wrongPasswordOrCorrupted
         }
-        let records = parseKeePassXML(xmlText)
+        let salsa = (innerRandomStreamId == 2 && !protectedStreamKey.isEmpty)
+            ? Salsa20Stream(key: Data(SHA256.hash(data: protectedStreamKey)))
+            : nil
+        let records = parseKeePassXML(xmlText, salsa: salsa)
         if records.isEmpty { throw KDBXError.noEntriesFound }
         return records
     }
@@ -215,13 +224,13 @@ public enum KDBXImporter {
         return output
     }
 
-    public static func parseKeePassXML(_ xml: String) -> [VaultRecord] {
+    public static func parseKeePassXML(_ xml: String, salsa: Salsa20Stream? = nil) -> [VaultRecord] {
         var records: [VaultRecord] = []
         let entryBlocks = xml.components(separatedBy: "<Entry>")
         for block in entryBlocks.dropFirst() {
             guard let endRange = block.range(of: "</Entry>") else { continue }
             let entryXML = String(block[..<endRange.lowerBound])
-            let fields = extractEntryFields(entryXML)
+            let fields = extractEntryFields(entryXML, salsa: salsa)
             let title = fields["Title"] ?? ""
             let user = fields["UserName"] ?? ""
             let pass = fields["Password"] ?? ""
@@ -241,7 +250,38 @@ public enum KDBXImporter {
         return records
     }
 
-    private static func extractEntryFields(_ entryXML: String) -> [String: String] {
+    public static func exportKeePassXML(_ records: [VaultRecord]) -> String {
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
+        }
+        let entries = records.map { r in
+            """
+                <Entry>
+                  <String><Key>Title</Key><Value>\(esc(r.title))</Value></String>
+                  <String><Key>UserName</Key><Value>\(esc(r.username))</Value></String>
+                  <String><Key>Password</Key><Value>\(esc(r.password))</Value></String>
+                  <String><Key>URL</Key><Value>\(esc(r.url))</Value></String>
+                  <String><Key>Notes</Key><Value>\(esc(r.notes))</Value></String>
+                </Entry>
+            """
+        }.joined(separator: "\n")
+        return """
+        <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+        <KeePassFile>
+          <Root>
+            <Group>
+              <Name>Aegis Vault</Name>
+        \(entries)
+            </Group>
+          </Root>
+        </KeePassFile>
+        """
+    }
+
+    private static func extractEntryFields(_ entryXML: String, salsa: Salsa20Stream? = nil) -> [String: String] {
         var map: [String: String] = [:]
         let parts = entryXML.components(separatedBy: "<String>")
         for p in parts.dropFirst() {
@@ -254,15 +294,89 @@ public enum KDBXImporter {
                let tagClose = p[vStart.upperBound...].firstIndex(of: ">"),
                let vEnd = p.range(of: "</Value>"),
                p.index(after: tagClose) <= vEnd.lowerBound {
-                let val = String(p[p.index(after: tagClose)..<vEnd.lowerBound])
+                let attrs = String(p[vStart.upperBound..<tagClose])
+                var val = String(p[p.index(after: tagClose)..<vEnd.lowerBound])
                     .replacingOccurrences(of: "&amp;", with: "&")
                     .replacingOccurrences(of: "&lt;", with: "<")
                     .replacingOccurrences(of: "&gt;", with: ">")
                     .replacingOccurrences(of: "&quot;", with: "\"")
+                if attrs.contains("Protected=\"True\"") || attrs.contains("ProtectInMemory=\"True\""),
+                   let salsa, let cipher = Data(base64Encoded: val) {
+                    let plain = salsa.xor(cipher)
+                    val = String(data: plain, encoding: .utf8) ?? val
+                }
                 map[key] = val
             }
         }
         return map
+    }
+}
+
+public final class Salsa20Stream {
+    private var state: [UInt32]
+    private var keyStream: [UInt8] = []
+    private var pos = 64
+
+    public init(key: Data) {
+        let k = [UInt8](key.prefix(32))
+        let iv: [UInt8] = [0xE8, 0x30, 0x09, 0x4B, 0x97, 0x20, 0x5D, 0x2A]
+        func u32(_ b: [UInt8], _ i: Int) -> UInt32 {
+            UInt32(b[i]) | (UInt32(b[i+1]) << 8) | (UInt32(b[i+2]) << 16) | (UInt32(b[i+3]) << 24)
+        }
+        self.state = [
+            0x61707865, u32(k, 0), u32(k, 4), u32(k, 8),
+            u32(k, 12), 0x3320646E, u32(iv, 0), u32(iv, 4),
+            0, 0, 0x79622D32, u32(k, 16),
+            u32(k, 20), u32(k, 24), u32(k, 28), 0x6B206574
+        ]
+    }
+
+    public func xor(_ data: Data) -> Data {
+        var out = [UInt8](repeating: 0, count: data.count)
+        for (idx, b) in data.enumerated() {
+            if pos >= 64 {
+                refill()
+                pos = 0
+            }
+            out[idx] = b ^ keyStream[pos]
+            pos += 1
+        }
+        return Data(out)
+    }
+
+    private func refill() {
+        var x = state
+        func rotl(_ v: UInt32, _ n: UInt32) -> UInt32 { (v << n) | (v >> (32 - n)) }
+        for _ in 0..<10 {
+            x[4] ^= rotl(x[0] &+ x[12], 7); x[8] ^= rotl(x[4] &+ x[0], 9)
+            x[12] ^= rotl(x[8] &+ x[4], 13); x[0] ^= rotl(x[12] &+ x[8], 18)
+            x[9] ^= rotl(x[5] &+ x[1], 7); x[13] ^= rotl(x[9] &+ x[5], 9)
+            x[1] ^= rotl(x[13] &+ x[9], 13); x[5] ^= rotl(x[1] &+ x[13], 18)
+            x[14] ^= rotl(x[10] &+ x[6], 7); x[2] ^= rotl(x[14] &+ x[10], 9)
+            x[6] ^= rotl(x[2] &+ x[14], 13); x[10] ^= rotl(x[6] &+ x[2], 18)
+            x[3] ^= rotl(x[15] &+ x[11], 7); x[7] ^= rotl(x[3] &+ x[15], 9)
+            x[11] ^= rotl(x[7] &+ x[3], 13); x[15] ^= rotl(x[11] &+ x[7], 18)
+
+            x[1] ^= rotl(x[0] &+ x[3], 7); x[2] ^= rotl(x[1] &+ x[0], 9)
+            x[3] ^= rotl(x[2] &+ x[1], 13); x[0] ^= rotl(x[3] &+ x[2], 18)
+            x[6] ^= rotl(x[5] &+ x[4], 7); x[7] ^= rotl(x[6] &+ x[5], 9)
+            x[4] ^= rotl(x[7] &+ x[6], 13); x[5] ^= rotl(x[4] &+ x[7], 18)
+            x[11] ^= rotl(x[10] &+ x[9], 7); x[8] ^= rotl(x[11] &+ x[10], 9)
+            x[9] ^= rotl(x[8] &+ x[11], 13); x[10] ^= rotl(x[9] &+ x[8], 18)
+            x[12] ^= rotl(x[15] &+ x[14], 7); x[13] ^= rotl(x[12] &+ x[15], 9)
+            x[14] ^= rotl(x[13] &+ x[12], 13); x[15] ^= rotl(x[14] &+ x[13], 18)
+        }
+        var stream = [UInt8](repeating: 0, count: 64)
+        for i in 0..<16 {
+            let w = x[i] &+ state[i]
+            stream[i*4] = UInt8(w & 0xFF)
+            stream[i*4+1] = UInt8((w >> 8) & 0xFF)
+            stream[i*4+2] = UInt8((w >> 16) & 0xFF)
+            stream[i*4+3] = UInt8((w >> 24) & 0xFF)
+        }
+        keyStream = stream
+        state[8] = state[8] &+ 1
+        if state[8] == 0 { state[9] = state[9] &+ 1 }
     }
 }
 

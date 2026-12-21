@@ -424,6 +424,22 @@ private fun VaultScreen(store: IsolatedVaultStore) {
     var pass by remember { mutableStateOf("") }
     var pendingKdbxBytes by remember { mutableStateOf<ByteArray?>(null) }
     var kdbxPass by remember { mutableStateOf("") }
+    var revealedIds by remember { mutableStateOf(setOf<String>()) }
+    var editingRecord by remember { mutableStateOf<VaultRecord?>(null) }
+    var recordsVersion by remember { mutableStateOf(0) }
+
+    val kdbxExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/xml")) { uri ->
+        if (uri != null) {
+            val xml = KdbxImporter.exportKeePassXml(store.records)
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(xml.encodeToByteArray()) }
+            }.onSuccess {
+                importStatus = "Exported ${store.records.size} KeePass entries."
+            }.onFailure {
+                importStatus = "Export failed: ${it.message}"
+            }
+        }
+    }
 
     val kdbxPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -487,7 +503,10 @@ private fun VaultScreen(store: IsolatedVaultStore) {
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { store.lock(); unlocked = false }) { Text("Lock Vault") }
-                OutlinedButton(onClick = { kdbxPicker.launch(arrayOf("*/*")) }) { Text("Open KeePass (.kdbx/.xml)") }
+                OutlinedButton(onClick = { kdbxPicker.launch(arrayOf("*/*")) }) { Text("Open KeePass") }
+                if (store.records.isNotEmpty()) {
+                    OutlinedButton(onClick = { kdbxExporter.launch("aegis-vault-export.xml") }) { Text("Export XML") }
+                }
             }
             if (importStatus.isNotEmpty()) Text(importStatus, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Record Title") }, modifier = Modifier.fillMaxWidth())
@@ -500,19 +519,88 @@ private fun VaultScreen(store: IsolatedVaultStore) {
                 if (title.isNotBlank()) {
                     store.addRecord(VaultRecord(title = title, username = user, password = pass))
                     title = ""; user = ""; pass = ""
+                    recordsVersion++
                 }
             }) { Text("Save Record") }
+            val currentRecords = remember(recordsVersion, store.records.size, importStatus) { store.records }
             LazyColumn {
-                items(store.records) { rec ->
-                    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(rec.title, fontWeight = FontWeight.Bold)
-                            Text(rec.username, style = MaterialTheme.typography.bodySmall)
+                items(currentRecords, key = { it.id }) { rec ->
+                    val isRevealed = revealedIds.contains(rec.id)
+                    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { editingRecord = rec }) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(rec.title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { editingRecord = rec }) { Text("Edit") }
+                            }
+                            if (rec.username.isNotBlank()) {
+                                Text("User: ${rec.username}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (rec.password.isNotBlank()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = if (isRevealed) rec.password else "•".repeat(rec.password.length.coerceIn(8, 16)),
+                                        fontFamily = FontFamily.Monospace,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = {
+                                        revealedIds = if (isRevealed) revealedIds - rec.id else revealedIds + rec.id
+                                    }) {
+                                        Text(if (isRevealed) "Hide" else "Show")
+                                    }
+                                }
+                            }
+                            if (rec.url.isNotBlank()) {
+                                Text(rec.url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    editingRecord?.let { rec ->
+        var editTitle by remember(rec.id) { mutableStateOf(rec.title) }
+        var editUser by remember(rec.id) { mutableStateOf(rec.username) }
+        var editPass by remember(rec.id) { mutableStateOf(rec.password) }
+        var editUrl by remember(rec.id) { mutableStateOf(rec.url) }
+        var editNotes by remember(rec.id) { mutableStateOf(rec.notes) }
+        AlertDialog(
+            onDismissRequest = { editingRecord = null },
+            title = { Text("Edit KeePass / Vault Record") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Title") })
+                    OutlinedTextField(value = editUser, onValueChange = { editUser = it }, label = { Text("Username") })
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(value = editPass, onValueChange = { editPass = it }, label = { Text("Password") }, modifier = Modifier.weight(1f))
+                        Button(onClick = { editPass = CryptoEngine.generatePassword() }) { Text("Gen") }
+                    }
+                    OutlinedTextField(value = editUrl, onValueChange = { editUrl = it }, label = { Text("URL") })
+                    OutlinedTextField(value = editNotes, onValueChange = { editNotes = it }, label = { Text("Notes") })
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    store.updateRecord(rec.copy(title = editTitle, username = editUser, password = editPass, url = editUrl, notes = editNotes))
+                    recordsVersion++
+                    importStatus = "Updated '$editTitle'."
+                    editingRecord = null
+                }, enabled = editTitle.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        store.deleteRecord(rec.id)
+                        recordsVersion++
+                        importStatus = "Deleted '${rec.title}'."
+                        editingRecord = null
+                    }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { editingRecord = null }) { Text("Cancel") }
+                }
+            }
+        )
     }
 }
 
