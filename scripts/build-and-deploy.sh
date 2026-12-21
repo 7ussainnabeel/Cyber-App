@@ -99,17 +99,9 @@ rm -f "${IPA_OUT}"
 echo "[OK] IPA built: ${IPA_OUT}"
 
 # ------------------------------------------------------------------
-# 4. Open Impactor (not Cydia) to Upload IPA to Device
+# 4. Open Build Output Folder
 # ------------------------------------------------------------------
 echo ""
-echo "=== [4/4] Opening Impactor ==="
-if [[ -d "/Applications/Impactor.app" ]]; then
-  open -a "/Applications/Impactor.app" "${IPA_OUT}"
-  echo "[OK] Opened /Applications/Impactor.app with ${IPA_OUT}."
-elif [[ -d "${HOME}/Applications/Impactor.app" ]]; then
-  open -a "${HOME}/Applications/Impactor.app" "${IPA_OUT}"
-  echo "[OK] Opened ${HOME}/Applications/Impactor.app with ${IPA_OUT}."
-else
-  echo "[WARN] Impactor.app not found in /Applications. IPA is ready at: ${IPA_OUT}"
-  open -R "${IPA_OUT}"
-fi
+echo "=== [4/4] Opening Build Folder ==="
+open "${DIST_DIR}"
+echo "[OK] Opened build folder: ${DIST_DIR}"
