@@ -41,6 +41,12 @@ def test_device_pair_sync_and_revoke():
     r4 = client.post("/api/v1/sync/push", json=[ev], headers={"X-Device-Id": "dev-1"})
     assert r4.status_code == 401
 
+    r5 = client.post("/api/v1/devices/dev-1/unrevoke")
+    assert r5.status_code == 200
+    assert r5.json()["status"] == "unrevoked"
+    r6 = client.post("/api/v1/sync/push", json=[ev], headers={"X-Device-Id": "dev-1"})
+    assert r6.status_code == 200
+
 
 def test_management_action_allowlist():
     r_ok = client.post("/api/v1/management/action", json={"action": "health_check"})

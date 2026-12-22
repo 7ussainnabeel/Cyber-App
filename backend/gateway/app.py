@@ -171,6 +171,15 @@ def revoke_device(device_id: str) -> Dict[str, Any]:
     return {"status": "revoked", "deviceId": device_id}
 
 
+@app.post("/api/v1/devices/{device_id}/unrevoke")
+def unrevoke_device(device_id: str) -> Dict[str, Any]:
+    if device_id not in DEVICES:
+        raise HTTPException(status_code=404, detail="Device not found")
+    DEVICES[device_id]["revoked"] = False
+    AUDIT_LOGS.append({"action": "device_unrevoke", "deviceId": device_id, "ts": datetime.now(timezone.utc).isoformat()})
+    return {"status": "unrevoked", "deviceId": device_id}
+
+
 @app.post("/api/v1/sync/push")
 def sync_push(events: List[SyncEvent], x_device_id: Optional[str] = Header(default=None)) -> Dict[str, Any]:
     if x_device_id and x_device_id in DEVICES and DEVICES[x_device_id].get("revoked"):
