@@ -47,3 +47,24 @@ def test_management_action_allowlist():
     assert r_ok.status_code == 200
     r_bad = client.post("/api/v1/management/action", json={"action": "rm_rf_host"})
     assert r_bad.status_code == 403
+
+
+def test_web_console_and_content_crud():
+    r_html = client.get("/")
+    assert r_html.status_code == 200
+    assert "Aegis SecOps" in r_html.text
+
+    r_create = client.post("/api/v1/content/entity", json={
+        "entityType": "ProjectTask",
+        "payloadJson": '{"title":"Audit firewall"}'
+    })
+    assert r_create.status_code == 200
+    eid = r_create.json()["entityId"]
+
+    r_overview = client.get("/api/v1/server/overview")
+    assert r_overview.status_code == 200
+    assert len(r_overview.json()["services"]) >= 10
+
+    r_del = client.delete(f"/api/v1/content/entity/{eid}")
+    assert r_del.status_code == 200
+    assert r_del.json()["status"] == "tombstoned"
