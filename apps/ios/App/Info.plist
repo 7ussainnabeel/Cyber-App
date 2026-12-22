@@ -30,6 +30,13 @@
 	<string>Aegis uses the camera to scan 2FA QR codes, backend pairing QR codes, and asset QR tags.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Aegis connects to your self-hosted Aegis Docker backend on the local network.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

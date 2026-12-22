@@ -45,7 +45,7 @@ class ServerManager(context: Context) {
     fun normalizeUrl(raw: String): String {
         var trimmed = raw.trim().trimEnd('/')
         if (trimmed.isNotEmpty() && !trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-            trimmed = "https://$trimmed"
+            trimmed = "http://$trimmed"
         }
         return trimmed
     }

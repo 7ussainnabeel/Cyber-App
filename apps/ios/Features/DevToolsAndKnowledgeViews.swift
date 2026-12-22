@@ -535,7 +535,10 @@ public struct AdminSettingsView: View {
                             editingServer = srv
                         } label: {
                             Text("Edit")
-                                .frame(minWidth: 44, minHeight: 36)
+                                .font(.subheadline.bold())
+                                .padding(.horizontal, 10)
+                                .frame(minWidth: 48, minHeight: 40)
+                                .background(Color.secondary.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
@@ -544,10 +547,13 @@ public struct AdminSettingsView: View {
                             Task { await state.syncEngine.checkHealth() }
                         } label: {
                             Text("Use")
-                                .frame(minWidth: 44, minHeight: 36)
+                                .font(.subheadline.bold())
+                                .padding(.horizontal, 10)
+                                .frame(minWidth: 48, minHeight: 40)
+                                .background(state.accent.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.borderless)
                     }
                     .swipeActions {
                         Button("Delete", role: .destructive) {
@@ -560,31 +566,64 @@ public struct AdminSettingsView: View {
                     showAddServer = true
                 } label: {
                     Label("Add Docker Server", systemImage: "plus.circle.fill")
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.borderless)
 
                 if !state.syncEngine.profile.serverURL.isEmpty {
                     HStack {
                         Text("Status")
                         Spacer()
+                        if state.syncEngine.isBusy {
+                            ProgressView().padding(.trailing, 4)
+                        }
                         Text(state.syncEngine.connectionState.rawValue)
                             .font(.caption.bold())
                             .foregroundStyle(state.syncEngine.connectionState == .connected ? .green : .orange)
                     }
+                    LabeledContent("Pairing", value: state.syncEngine.profile.isPaired ? "Paired" : "Not Paired")
                     if let err = state.syncEngine.lastError {
-                        Text(err).font(.caption2).foregroundStyle(.red)
+                        Text(err).font(.caption).foregroundStyle(.red)
                     }
-                    Button("Test Connection (/health)") {
+                    Button {
                         Task { await state.syncEngine.checkHealth() }
+                    } label: {
+                        Text("Test Connection (/health)")
+                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
-                    Button("Pair This Device") {
+                    .buttonStyle(.borderless)
+                    .disabled(state.syncEngine.isBusy)
+
+                    Button {
                         Task { await state.syncEngine.pairSelectedServer() }
+                    } label: {
+                        Text(state.syncEngine.profile.isPaired ? "Re-Pair This Device" : "Pair This Device")
+                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
-                    Button("Sync Pending (\(state.syncEngine.pendingCount))") {
+                    .buttonStyle(.borderless)
+                    .disabled(state.syncEngine.isBusy)
+
+                    Button {
                         Task { await state.syncEngine.syncNow() }
+                    } label: {
+                        Text("Sync Pending (\(state.syncEngine.pendingCount))")
+                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
-                    Button("Disconnect", role: .destructive) {
+                    .buttonStyle(.borderless)
+                    .disabled(state.syncEngine.isBusy)
+
+                    Button(role: .destructive) {
                         state.syncEngine.disconnect()
+                    } label: {
+                        Text("Disconnect")
+                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.borderless)
                 }
             }
         }

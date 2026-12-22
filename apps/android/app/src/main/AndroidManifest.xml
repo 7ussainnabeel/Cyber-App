@@ -17,6 +17,7 @@
 
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:icon="@drawable/ic_aegis_logo"
         android:roundIcon="@drawable/ic_aegis_logo"
         android:label="Aegis SecOps"

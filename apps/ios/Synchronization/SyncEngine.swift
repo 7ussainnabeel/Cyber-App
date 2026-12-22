@@ -84,6 +84,7 @@ public final class SyncEngine: ObservableObject {
     @Published public private(set) var pendingCount: Int = 0
     @Published public private(set) var conflicts: [SyncConflict] = []
     @Published public private(set) var lastError: String?
+    @Published public private(set) var isBusy: Bool = false
 
     private let db: LocalDatabase
     private let session: URLSession
@@ -166,7 +167,7 @@ public final class SyncEngine: ObservableObject {
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         while trimmed.hasSuffix("/") { trimmed.removeLast() }
         if !trimmed.isEmpty && !trimmed.hasPrefix("http://") && !trimmed.hasPrefix("https://") {
-            trimmed = "https://\(trimmed)"
+            trimmed = "http://\(trimmed)"
         }
         return trimmed
     }
@@ -178,6 +179,8 @@ public final class SyncEngine: ObservableObject {
             connectionState = .disconnected
             return
         }
+        isBusy = true
+        defer { isBusy = false }
         let healthURL = url.appendingPathComponent("health")
         var req = URLRequest(url: healthURL)
         req.setValue(profile.deviceId, forHTTPHeaderField: "X-Device-Id")
@@ -218,7 +221,12 @@ public final class SyncEngine: ObservableObject {
 
     public func pairSelectedServer() async {
         guard let idx = servers.firstIndex(where: { $0.id == selectedServerId }),
-              let baseURL = URL(string: servers[idx].serverURL) else { return }
+              let baseURL = URL(string: servers[idx].serverURL) else {
+            lastError = "Select or add a server first."
+            return
+        }
+        isBusy = true
+        defer { isBusy = false }
         connectionState = .pairing
         var req = URLRequest(url: baseURL.appendingPathComponent("api/v1/devices/pair"))
         req.httpMethod = "POST"
@@ -231,7 +239,7 @@ public final class SyncEngine: ObservableObject {
         ]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
         do {
-            let (_, resp) = try await session.data(for: req)
+            let (data, resp) = try await session.data(for: req)
             if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
                 servers[idx].isPaired = true
                 profile.isPaired = true
@@ -239,8 +247,10 @@ public final class SyncEngine: ObservableObject {
                 lastError = nil
                 saveServers()
             } else {
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
                 connectionState = .error
-                lastError = "Pairing rejected by server."
+                lastError = detail ?? "Pairing rejected by server (HTTP \(code))."
             }
         } catch {
             connectionState = .error

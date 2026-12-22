@@ -1300,13 +1300,27 @@ private fun SettingsScreen(
                     }
                     Text(srv.serverUrl, style = MaterialTheme.typography.bodySmall)
                     Text("Profiles: ${srv.enabledProfiles.joinToString(", ")}", style = MaterialTheme.typography.labelSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { onSelectServer(srv.id) }) { Text("Test / Use") }
-                        OutlinedButton(onClick = { onEditServer(srv) }) { Text("Edit") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { onSelectServer(srv.id) },
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+                        ) { Text("Test / Use") }
+                        FilledTonalButton(
+                            onClick = { onEditServer(srv) },
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+                        ) { Text("Edit") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         if (selectedServerId == srv.id) {
-                            OutlinedButton(onClick = onPairActive) { Text("Pair") }
+                            FilledTonalButton(
+                                onClick = onPairActive,
+                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+                            ) { Text(if (srv.isPaired) "Re-Pair" else "Pair Device") }
                         }
-                        TextButton(onClick = { onDeleteServer(srv.id) }) { Text("Remove") }
+                        OutlinedButton(
+                            onClick = { onDeleteServer(srv.id) },
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+                        ) { Text("Remove") }
                     }
                 }
             }
