@@ -587,11 +587,14 @@ private fun VaultScreen(store: IsolatedVaultStore) {
             LazyColumn {
                 items(currentRecords, key = { it.id }) { rec ->
                     val isRevealed = revealedIds.contains(rec.id)
-                    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { editingRecord = rec }) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(rec.title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { editingRecord = rec }) { Text("Edit") }
+                                FilledTonalButton(
+                                    onClick = { editingRecord = rec },
+                                    modifier = Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 44.dp)
+                                ) { Text("Edit") }
                             }
                             if (rec.username.isNotBlank()) {
                                 Text("User: ${rec.username}", style = MaterialTheme.typography.bodySmall)
@@ -604,9 +607,12 @@ private fun VaultScreen(store: IsolatedVaultStore) {
                                         style = MaterialTheme.typography.bodyMedium,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    TextButton(onClick = {
-                                        revealedIds = if (isRevealed) revealedIds - rec.id else revealedIds + rec.id
-                                    }) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            revealedIds = if (isRevealed) revealedIds - rec.id else revealedIds + rec.id
+                                        },
+                                        modifier = Modifier.defaultMinSize(minWidth = 64.dp, minHeight = 44.dp)
+                                    ) {
                                         Text(if (isRevealed) "Hide" else "Show")
                                     }
                                 }

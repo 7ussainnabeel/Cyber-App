@@ -431,13 +431,21 @@ public struct AdminSettingsView: View {
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Edit") {
+                        Button {
                             editingServer = srv
+                        } label: {
+                            Text("Edit")
+                                .frame(minWidth: 44, minHeight: 36)
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.bordered)
-                        Button("Use") {
+                        .buttonStyle(.borderless)
+                        Button {
                             state.syncEngine.selectServer(srv.id)
                             Task { await state.syncEngine.checkHealth() }
+                        } label: {
+                            Text("Use")
+                                .frame(minWidth: 44, minHeight: 36)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.bordered)
                     }

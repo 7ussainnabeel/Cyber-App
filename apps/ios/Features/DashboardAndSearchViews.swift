@@ -33,7 +33,9 @@ public struct DashboardView: View {
                         showAddServer = true
                     } label: {
                         Label(L10n.text("Add Server", ar: "إضافة خادم", lang: state.language), systemImage: "server.rack")
-                            .font(.caption.bold())
+                            .font(.subheadline.bold())
+                            .frame(minHeight: 36)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -145,17 +147,19 @@ public struct DashboardView: View {
                         } label: {
                             HStack {
                                 Image(systemName: mod.systemImage)
-                                Text(mod.rawValue).font(.caption.bold())
+                                Text(mod.rawValue).font(.subheadline.bold())
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(state.accent.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .padding(.horizontal, 8)
+                            .background(state.accent.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
             .padding()
+            .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Aegis SecOps")

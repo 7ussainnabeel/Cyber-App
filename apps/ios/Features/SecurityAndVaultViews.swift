@@ -228,6 +228,9 @@ public struct PasswordVaultView: View {
                                         editingRecord = rec
                                     } label: {
                                         Image(systemName: "pencil.circle")
+                                            .font(.title3)
+                                            .frame(minWidth: 44, minHeight: 44)
+                                            .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.borderless)
                                 }
@@ -250,6 +253,9 @@ public struct PasswordVaultView: View {
                                             }
                                         } label: {
                                             Image(systemName: revealedIds.contains(rec.id) ? "eye.slash" : "eye")
+                                                .font(.body)
+                                                .frame(minWidth: 44, minHeight: 44)
+                                                .contentShape(Rectangle())
                                         }
                                         .buttonStyle(.borderless)
                                     }
@@ -257,10 +263,6 @@ public struct PasswordVaultView: View {
                                 if !rec.url.isEmpty {
                                     Text(rec.url).font(.caption).foregroundStyle(state.accent.color)
                                 }
-                            }
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                editingRecord = rec
                             }
                         }
                     }
