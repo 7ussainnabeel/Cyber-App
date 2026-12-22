@@ -37,11 +37,25 @@ public struct AegisRootView: View {
                     .tag(3)
 
                     NavigationStack {
-                        List(NavModule.allCases) { mod in
-                            NavigationLink {
-                                detailView(for: mod)
-                            } label: {
-                                Label(mod.rawValue, systemImage: mod.systemImage)
+                        List {
+                            Section("Security & Identity") {
+                                moduleRow(.authenticator, subtitle: "TOTP / HOTP & QR")
+                                moduleRow(.privacyCrypto, subtitle: "AES-256 File Encryption")
+                            }
+                            Section("Operations & Collaboration") {
+                                moduleRow(.projects, subtitle: "Tasks & Kanban")
+                                moduleRow(.itOperations, subtitle: "Assets, Rackline & Helpdesk")
+                                moduleRow(.communication, subtitle: "BitChat BLE Mesh")
+                            }
+                            Section("Developer & Knowledge") {
+                                moduleRow(.apiStudio, subtitle: "REST Client & Assertions")
+                                moduleRow(.docsAndDiagrams, subtitle: "Markdown & .drawio Canvas")
+                                moduleRow(.knowledge, subtitle: "Linux & Programming Reference")
+                                moduleRow(.hardwareLab, subtitle: "CoreNFC & BLE GATT")
+                            }
+                            Section("AI & System") {
+                                moduleRow(.aiAssistant, subtitle: "Offline & Ollama RAG")
+                                moduleRow(.settings, subtitle: "Docker Servers, Theme & Language")
                             }
                         }
                         .navigationTitle("All Modules")
@@ -88,6 +102,24 @@ public struct AegisRootView: View {
             case .itTools: activeTab = 3
             default: activeTab = 4
             }
+        }
+    }
+
+    @ViewBuilder
+    private func moduleRow(_ mod: NavModule, subtitle: String) -> some View {
+        NavigationLink {
+            detailView(for: mod)
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(mod.rawValue).font(.body.weight(.medium))
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: mod.systemImage)
+                    .foregroundStyle(state.accent.color)
+            }
+            .padding(.vertical, 2)
         }
     }
 

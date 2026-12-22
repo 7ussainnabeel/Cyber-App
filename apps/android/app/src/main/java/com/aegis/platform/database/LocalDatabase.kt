@@ -132,6 +132,26 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, "aegis_core.sq
     fun fetchAssets(): List<InfrastructureAsset> = fetchByType("InfrastructureAsset") { json.decodeFromString(it) }
     fun fetchDocuments(): List<KnowledgeDocument> = fetchByType("KnowledgeDocument") { json.decodeFromString(it) }
 
+    fun deleteEntity(id: String, entityType: String) {
+        val now = System.currentTimeMillis()
+        val cv = ContentValues().apply {
+            put("deleted_at", now)
+            put("sync_state", "tombstoned")
+            put("updated_at", now)
+        }
+        writableDatabase.update("entities", cv, "id = ?", arrayOf(id))
+        val qcv = ContentValues().apply {
+            put("event_id", UUID.randomUUID().toString())
+            put("entity_type", entityType)
+            put("entity_id", id)
+            put("base_version", 1)
+            put("payload_json", "{}")
+            put("is_tombstone", 1)
+            put("created_at", now)
+        }
+        writableDatabase.insert("sync_queue", null, qcv)
+    }
+
     private inline fun <T> fetchByType(entityType: String, decode: (String) -> T): List<T> {
         val out = mutableListOf<T>()
         readableDatabase.rawQuery(

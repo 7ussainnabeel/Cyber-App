@@ -227,6 +227,11 @@ public struct DocsAndDiagramsView: View {
     @State private var tab = 0
     @State private var diagram = DiagramDocumentModel.sampleInfrastructure()
     @State private var exportedXML = ""
+    @State private var showAddDoc = false
+    @State private var newDocTitle = ""
+    @State private var newDocCategory = "Runbook"
+    @State private var newDocBody = ""
+    @State private var editingDoc: KnowledgeDocument?
 
     public init(state: AegisAppState) { self.state = state }
 
@@ -277,15 +282,110 @@ public struct DocsAndDiagramsView: View {
                     }.frame(maxHeight: 140)
                 }
             } else {
-                List(state.documents) { doc in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(doc.title).font(.headline)
-                        Text(doc.markdownBody).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                List {
+                    ForEach(state.documents) { doc in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(doc.title).font(.headline)
+                                Spacer()
+                                Button {
+                                    editingDoc = doc
+                                } label: {
+                                    Image(systemName: "pencil.circle")
+                                        .font(.title3)
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                            Text("\(doc.category) • \(doc.markdownBody)")
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                        }
+                    }
+                    .onDelete { offsets in
+                        for idx in offsets {
+                            state.deleteEntity(id: state.documents[idx].id, entityType: "KnowledgeDocument")
+                        }
                     }
                 }
             }
         }
         .navigationTitle("Docs & Diagram Studio")
+        .toolbar {
+            if tab == 1 {
+                Button { showAddDoc = true } label: { Image(systemName: "plus") }
+            }
+        }
+        .sheet(isPresented: $showAddDoc) {
+            NavigationStack {
+                Form {
+                    TextField("Document Title", text: $newDocTitle)
+                    TextField("Category", text: $newDocCategory)
+                    TextField("Markdown Content", text: $newDocBody, axis: .vertical).lineLimit(4...10)
+                }
+                .navigationTitle("New Document")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showAddDoc = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            state.addDocument(KnowledgeDocument(title: newDocTitle, category: newDocCategory, markdownBody: newDocBody))
+                            newDocTitle = ""; newDocBody = ""
+                            showAddDoc = false
+                        }
+                        .disabled(newDocTitle.isEmpty)
+                    }
+                }
+            }
+        }
+        .sheet(item: $editingDoc) { doc in
+            EditDocumentSheet(doc: doc) { updated in
+                state.addDocument(updated)
+            } onDelete: {
+                state.deleteEntity(id: doc.id, entityType: "KnowledgeDocument")
+            }
+        }
+    }
+}
+
+private struct EditDocumentSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: KnowledgeDocument
+    let onSave: (KnowledgeDocument) -> Void
+    let onDelete: () -> Void
+
+    init(doc: KnowledgeDocument, onSave: @escaping (KnowledgeDocument) -> Void, onDelete: @escaping () -> Void) {
+        _draft = State(initialValue: doc)
+        self.onSave = onSave
+        self.onDelete = onDelete
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Title", text: $draft.title)
+                TextField("Category", text: $draft.category)
+                TextField("Markdown Body", text: $draft.markdownBody, axis: .vertical).lineLimit(5...12)
+                Section {
+                    Button("Delete Document", role: .destructive) {
+                        onDelete()
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle("Edit Document")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        draft.version += 1
+                        draft.updatedAt = Date()
+                        onSave(draft)
+                        dismiss()
+                    }
+                    .disabled(draft.title.isEmpty)
+                }
+            }
+        }
     }
 }
 

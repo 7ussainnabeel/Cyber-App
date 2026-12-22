@@ -122,6 +122,11 @@ public final class AegisAppState: ObservableObject {
         loadAllFromDatabase()
     }
 
+    public func deleteEntity(id: UUID, entityType: String) {
+        try? db.tombstoneDelete(id: id, entityType: entityType)
+        loadAllFromDatabase()
+    }
+
     private func seedInitialLocalDataIfEmpty() {
         if tasks.isEmpty {
             addTask(ProjectTask(projectName: "Aegis Core", title: "Verify TLS certificate pinning on gateway", details: "Validate production reverse proxy cert chain.", column: .inProgress, priority: .high, labels: ["security", "network"]))

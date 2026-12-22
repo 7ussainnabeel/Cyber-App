@@ -17,6 +17,7 @@ public struct CybersecurityCenterView: View {
     @State private var authorizedTarget = ""
     @State private var showScanConfirm = false
     @State private var scanNotice = ""
+    @State private var editingFinding: SecurityFinding?
 
     public init(state: AegisAppState) { self.state = state }
 
@@ -61,13 +62,28 @@ public struct CybersecurityCenterView: View {
                                     .background(Color.red.opacity(0.2), in: Capsule())
                                 Text(f.title).font(.headline)
                                 Spacer()
-                                Text(f.provenance).font(.caption2).foregroundStyle(.secondary)
+                                Button {
+                                    editingFinding = f
+                                } label: {
+                                    Image(systemName: "pencil.circle")
+                                        .font(.title3)
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
                             }
-                            Text("Asset: \(f.affectedAsset) • \(f.cveId ?? "No CVE")")
+                            Text("Asset: \(f.affectedAsset) • \(f.status.rawValue) • \(f.cveId ?? "No CVE")")
                                 .font(.caption).foregroundStyle(.secondary)
-                            Text(f.evidence).font(.caption2).lineLimit(2)
+                            if !f.evidence.isEmpty {
+                                Text(f.evidence).font(.caption2).lineLimit(2)
+                            }
                         }
                         .padding(.vertical, 4)
+                    }
+                    .onDelete { offsets in
+                        for idx in offsets {
+                            state.deleteEntity(id: state.findings[idx].id, entityType: "SecurityFinding")
+                        }
                     }
                 }
             }
@@ -119,6 +135,66 @@ public struct CybersecurityCenterView: View {
                         }
                         .disabled(title.isEmpty || asset.isEmpty)
                     }
+                }
+            }
+        }
+        .sheet(item: $editingFinding) { finding in
+            EditFindingSheet(finding: finding) { updated in
+                state.addFinding(updated)
+            } onDelete: {
+                state.deleteEntity(id: finding.id, entityType: "SecurityFinding")
+            }
+        }
+    }
+}
+
+private struct EditFindingSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: SecurityFinding
+    @State private var cveText: String
+    let onSave: (SecurityFinding) -> Void
+    let onDelete: () -> Void
+
+    init(finding: SecurityFinding, onSave: @escaping (SecurityFinding) -> Void, onDelete: @escaping () -> Void) {
+        _draft = State(initialValue: finding)
+        _cveText = State(initialValue: finding.cveId ?? "")
+        self.onSave = onSave
+        self.onDelete = onDelete
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Title", text: $draft.title)
+                Picker("Severity", selection: $draft.severity) {
+                    ForEach(FindingSeverity.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                Picker("Status", selection: $draft.status) {
+                    ForEach(FindingStatus.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                TextField("Affected Asset", text: $draft.affectedAsset)
+                TextField("CVE ID", text: $cveText)
+                TextField("Evidence", text: $draft.evidence, axis: .vertical).lineLimit(2...4)
+                TextField("Remediation", text: $draft.remediation, axis: .vertical).lineLimit(2...4)
+                Section {
+                    Button("Delete Finding", role: .destructive) {
+                        onDelete()
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle("Edit Finding")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        draft.cveId = cveText.isEmpty ? nil : cveText
+                        draft.version += 1
+                        draft.updatedAt = Date()
+                        onSave(draft)
+                        dismiss()
+                    }
+                    .disabled(draft.title.isEmpty || draft.affectedAsset.isEmpty)
                 }
             }
         }
@@ -443,6 +519,7 @@ public struct AuthenticatorView: View {
     @State private var pending2FASData: Data?
     @State private var twoFasPassword = ""
     @State private var show2FASPasswordPrompt = false
+    @State private var editingOTP: OTPAccount?
     @State private var issuer = ""
     @State private var account = ""
     @State private var secret = ""
@@ -478,8 +555,20 @@ public struct AuthenticatorView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    Button {
+                        editingOTP = item
+                    } label: {
+                        Image(systemName: "pencil.circle")
+                            .font(.title3)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
                 }
                 .padding(.vertical, 4)
+            }
+            .onDelete { offsets in
+                state.otpAccounts.remove(atOffsets: offsets)
             }
         }
         .onReceive(timer) { now = $0 }
@@ -548,6 +637,15 @@ public struct AuthenticatorView: View {
         } message: {
             Text("Enter the password used to encrypt this .2fas backup.")
         }
+        .sheet(item: $editingOTP) { otp in
+            EditOTPSheet(account: otp) { updated in
+                if let idx = state.otpAccounts.firstIndex(where: { $0.id == updated.id }) {
+                    state.otpAccounts[idx] = updated
+                }
+            } onDelete: {
+                state.otpAccounts.removeAll { $0.id == otp.id }
+            }
+        }
         .sheet(isPresented: $showAdd) {
             NavigationStack {
                 Form {
@@ -611,5 +709,51 @@ public struct AuthenticatorView: View {
         }
         importMessage = "Unsupported QR code or URI format."
         return false
+    }
+}
+
+private struct EditOTPSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var issuer: String
+    @State private var accountName: String
+    let original: OTPAccount
+    let onSave: (OTPAccount) -> Void
+    let onDelete: () -> Void
+
+    init(account: OTPAccount, onSave: @escaping (OTPAccount) -> Void, onDelete: @escaping () -> Void) {
+        self.original = account
+        _issuer = State(initialValue: account.issuer)
+        _accountName = State(initialValue: account.accountName)
+        self.onSave = onSave
+        self.onDelete = onDelete
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Issuer", text: $issuer)
+                TextField("Account Name", text: $accountName)
+                Section {
+                    Button("Delete 2FA Account", role: .destructive) {
+                        onDelete()
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle("Edit 2FA Account")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        var updated = original
+                        updated.issuer = issuer
+                        updated.accountName = accountName
+                        onSave(updated)
+                        dismiss()
+                    }
+                    .disabled(issuer.isEmpty)
+                }
+            }
+        }
     }
 }

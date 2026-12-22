@@ -161,6 +161,24 @@ fun AegisPlatformApp(
                                 }
                             }
                         )
+                    },
+                    bottomBar = {
+                        NavigationBar {
+                            listOf(
+                                AndroidNavModule.DASHBOARD,
+                                AndroidNavModule.CYBERSECURITY,
+                                AndroidNavModule.VAULT,
+                                AndroidNavModule.PROJECTS,
+                                AndroidNavModule.IT_TOOLS
+                            ).forEach { mod ->
+                                NavigationBarItem(
+                                    selected = selectedModule == mod,
+                                    onClick = { selectedModule = mod },
+                                    icon = { Icon(mod.icon, contentDescription = mod.title) },
+                                    label = { Text(mod.title.split(" ").first()) }
+                                )
+                            }
+                        }
                     }
                 ) { padding ->
                     Box(modifier = Modifier.padding(padding).fillMaxSize()) {
@@ -175,19 +193,46 @@ fun AegisPlatformApp(
                                 onAddServer = { showAddServerDialog = true },
                                 onNavigate = { selectedModule = it }
                             )
-                            AndroidNavModule.CYBERSECURITY -> CybersecurityScreen(findings) { f ->
-                                db.upsertFinding(f)
-                                findings = db.fetchFindings()
-                            }
+                            AndroidNavModule.CYBERSECURITY -> CybersecurityScreen(
+                                findings = findings,
+                                onSave = { f ->
+                                    db.upsertFinding(f)
+                                    findings = db.fetchFindings()
+                                },
+                                onDelete = { id ->
+                                    db.deleteEntity(id, "SecurityFinding")
+                                    findings = db.fetchFindings()
+                                }
+                            )
                             AndroidNavModule.VAULT -> VaultScreen(IsolatedVaultStore(vaultFile))
-                            AndroidNavModule.AUTHENTICATOR -> AuthenticatorScreen(otpAccounts) { acc ->
-                                otpAccounts = otpAccounts + acc
-                            }
-                            AndroidNavModule.PROJECTS -> ProjectsScreen(tasks) { t ->
-                                db.upsertTask(t)
-                                tasks = db.fetchTasks()
-                            }
-                            AndroidNavModule.RACKLINE -> RacklineScreen(assets)
+                            AndroidNavModule.AUTHENTICATOR -> AuthenticatorScreen(
+                                accounts = otpAccounts,
+                                onAdd = { acc -> otpAccounts = otpAccounts + acc },
+                                onUpdate = { updated -> otpAccounts = otpAccounts.map { if (it.id == updated.id) updated else it } },
+                                onDelete = { id -> otpAccounts = otpAccounts.filterNot { it.id == id } }
+                            )
+                            AndroidNavModule.PROJECTS -> ProjectsScreen(
+                                tasks = tasks,
+                                onSave = { t ->
+                                    db.upsertTask(t)
+                                    tasks = db.fetchTasks()
+                                },
+                                onDelete = { id ->
+                                    db.deleteEntity(id, "ProjectTask")
+                                    tasks = db.fetchTasks()
+                                }
+                            )
+                            AndroidNavModule.RACKLINE -> RacklineScreen(
+                                assets = assets,
+                                onSave = { a ->
+                                    db.upsertAsset(a)
+                                    assets = db.fetchAssets()
+                                },
+                                onDelete = { id ->
+                                    db.deleteEntity(id, "InfrastructureAsset")
+                                    assets = db.fetchAssets()
+                                }
+                            )
                             AndroidNavModule.BITCHAT -> BitChatScreen(hardwareLab)
                             AndroidNavModule.IT_TOOLS -> ItToolsScreen()
                             AndroidNavModule.API_STUDIO -> ApiStudioScreen()
@@ -444,9 +489,15 @@ private fun DashboardScreen(
 }
 
 @Composable
-private fun CybersecurityScreen(findings: List<SecurityFinding>, onAdd: (SecurityFinding) -> Unit) {
+private fun CybersecurityScreen(
+    findings: List<SecurityFinding>,
+    onSave: (SecurityFinding) -> Unit,
+    onDelete: (String) -> Unit
+) {
     var title by remember { mutableStateOf("") }
     var asset by remember { mutableStateOf("") }
+    var editingFinding by remember { mutableStateOf<SecurityFinding?>(null) }
+
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text("Engines: Wazuh, Suricata, Zeek, Nuclei, ZAP, Trivy, Greenbone, MobSF (via Docker Backend)", style = MaterialTheme.typography.bodySmall)
@@ -455,21 +506,59 @@ private fun CybersecurityScreen(findings: List<SecurityFinding>, onAdd: (Securit
             Button(
                 onClick = {
                     if (title.isNotBlank() && asset.isNotBlank()) {
-                        onAdd(SecurityFinding(provenance = "local", title = title, severity = FindingSeverity.Medium, affectedAsset = asset, evidence = "Manual SecOps entry"))
+                        onSave(SecurityFinding(provenance = "local", title = title, severity = FindingSeverity.Medium, affectedAsset = asset, evidence = "Manual SecOps entry"))
                         title = ""; asset = ""
                     }
                 },
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp).defaultMinSize(minHeight = 44.dp)
             ) { Text("Log Finding") }
         }
-        items(findings) { f ->
+        items(findings, key = { it.id }) { f ->
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("${f.severity.name.uppercase()} • ${f.title}", fontWeight = FontWeight.Bold)
-                    Text("Asset: ${f.affectedAsset} • Source: ${f.provenance}", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${f.severity.name.uppercase()} • ${f.title}", fontWeight = FontWeight.Bold)
+                        Text("Asset: ${f.affectedAsset} • ${f.status} • Source: ${f.provenance}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    FilledTonalButton(onClick = { editingFinding = f }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                        Text("Edit")
+                    }
                 }
             }
         }
+    }
+
+    editingFinding?.let { f ->
+        var editTitle by remember(f.id) { mutableStateOf(f.title) }
+        var editAsset by remember(f.id) { mutableStateOf(f.affectedAsset) }
+        var editStatus by remember(f.id) { mutableStateOf(f.status) }
+        var editEvidence by remember(f.id) { mutableStateOf(f.evidence) }
+        AlertDialog(
+            onDismissRequest = { editingFinding = null },
+            title = { Text("Edit Security Finding") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Title") })
+                    OutlinedTextField(value = editAsset, onValueChange = { editAsset = it }, label = { Text("Asset") })
+                    OutlinedTextField(value = editStatus, onValueChange = { editStatus = it }, label = { Text("Status (Open/Mitigated/Resolved)") })
+                    OutlinedTextField(value = editEvidence, onValueChange = { editEvidence = it }, label = { Text("Evidence") })
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onSave(f.copy(title = editTitle, affectedAsset = editAsset, status = editStatus, evidence = editEvidence, version = f.version + 1))
+                    editingFinding = null
+                }, enabled = editTitle.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { onDelete(f.id); editingFinding = null }) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { editingFinding = null }) { Text("Cancel") }
+                }
+            }
+        )
     }
 }
 
@@ -672,7 +761,12 @@ private fun VaultScreen(store: IsolatedVaultStore) {
 }
 
 @Composable
-private fun AuthenticatorScreen(accounts: List<OtpAccount>, onAdd: (OtpAccount) -> Unit) {
+private fun AuthenticatorScreen(
+    accounts: List<OtpAccount>,
+    onAdd: (OtpAccount) -> Unit,
+    onUpdate: (OtpAccount) -> Unit,
+    onDelete: (String) -> Unit
+) {
     val context = LocalContext.current
     var epochSec by remember { mutableStateOf(System.currentTimeMillis() / 1000L) }
     var issuer by remember { mutableStateOf("") }
@@ -680,6 +774,7 @@ private fun AuthenticatorScreen(accounts: List<OtpAccount>, onAdd: (OtpAccount) 
     var uriInput by remember { mutableStateOf("") }
     var showQrScanner by remember { mutableStateOf(false) }
     var importMsg by remember { mutableStateOf("") }
+    var editingOtp by remember { mutableStateOf<OtpAccount?>(null) }
     var pending2FasBytes by remember { mutableStateOf<ByteArray?>(null) }
     var twoFasPass by remember { mutableStateOf("") }
 
@@ -791,53 +886,161 @@ private fun AuthenticatorScreen(accounts: List<OtpAccount>, onAdd: (OtpAccount) 
                 }
             }, modifier = Modifier.padding(top = 6.dp)) { Text("Add TOTP") }
         }
-        items(accounts) { acc ->
+        items(accounts, key = { it.id }) { acc ->
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(acc.issuer, fontWeight = FontWeight.Bold)
                         Text(acc.accountName, style = MaterialTheme.typography.bodySmall)
                     }
-                    Column(horizontalAlignment = Alignment.End) {
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 8.dp)) {
                         Text(TotpGenerator.generateCode(acc, epochSec), style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace)
                         Text("${TotpGenerator.secondsRemaining(acc.period, epochSec)}s", style = MaterialTheme.typography.bodySmall)
                     }
+                    FilledTonalButton(onClick = { editingOtp = acc }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                        Text("Edit")
+                    }
                 }
             }
         }
     }
+
+    editingOtp?.let { otp ->
+        var editIssuer by remember(otp.id) { mutableStateOf(otp.issuer) }
+        var editAccount by remember(otp.id) { mutableStateOf(otp.accountName) }
+        AlertDialog(
+            onDismissRequest = { editingOtp = null },
+            title = { Text("Edit 2FA Account") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = editIssuer, onValueChange = { editIssuer = it }, label = { Text("Issuer") })
+                    OutlinedTextField(value = editAccount, onValueChange = { editAccount = it }, label = { Text("Account") })
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onUpdate(otp.copy(issuer = editIssuer, accountName = editAccount))
+                    editingOtp = null
+                }, enabled = editIssuer.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { onDelete(otp.id); editingOtp = null }) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { editingOtp = null }) { Text("Cancel") }
+                }
+            }
+        )
+    }
 }
 
 @Composable
-private fun ProjectsScreen(tasks: List<ProjectTask>, onAdd: (ProjectTask) -> Unit) {
+private fun ProjectsScreen(
+    tasks: List<ProjectTask>,
+    onSave: (ProjectTask) -> Unit,
+    onDelete: (String) -> Unit
+) {
     var title by remember { mutableStateOf("") }
+    var editingTask by remember { mutableStateOf<ProjectTask?>(null) }
+
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("New Task") }, modifier = Modifier.weight(1f))
-                Button(onClick = {
-                    if (title.isNotBlank()) {
-                        onAdd(ProjectTask(projectName = "Aegis Core", title = title))
-                        title = ""
-                    }
-                }) { Text("Add") }
+                Button(
+                    onClick = {
+                        if (title.isNotBlank()) {
+                            onSave(ProjectTask(projectName = "Aegis Core", title = title))
+                            title = ""
+                        }
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) { Text("Add") }
             }
         }
-        items(tasks) { t ->
+        items(tasks, key = { it.id }) { t ->
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("${t.projectName} • ${t.column.label}", style = MaterialTheme.typography.labelSmall)
-                    Text(t.title, fontWeight = FontWeight.Bold)
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${t.projectName} • ${t.column.label} • ${t.priority.name}", style = MaterialTheme.typography.labelSmall)
+                        Text(t.title, fontWeight = FontWeight.Bold)
+                    }
+                    FilledTonalButton(onClick = { editingTask = t }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                        Text("Edit")
+                    }
                 }
             }
         }
     }
+
+    editingTask?.let { t ->
+        var editProj by remember(t.id) { mutableStateOf(t.projectName) }
+        var editTitle by remember(t.id) { mutableStateOf(t.title) }
+        var editCol by remember(t.id) { mutableStateOf(t.column) }
+        AlertDialog(
+            onDismissRequest = { editingTask = null },
+            title = { Text("Edit Task") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = editProj, onValueChange = { editProj = it }, label = { Text("Project") })
+                    OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Title") })
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TaskColumn.entries.forEach { col ->
+                            FilterChip(selected = editCol == col, onClick = { editCol = col }, label = { Text(col.label) })
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onSave(t.copy(projectName = editProj, title = editTitle, column = editCol, version = t.version + 1))
+                    editingTask = null
+                }, enabled = editTitle.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { onDelete(t.id); editingTask = null }) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { editingTask = null }) { Text("Cancel") }
+                }
+            }
+        )
+    }
 }
 
 @Composable
-private fun RacklineScreen(assets: List<InfrastructureAsset>) {
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        item { Text("Rack-A1 Elevation (42U)", fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp)) }
+private fun RacklineScreen(
+    assets: List<InfrastructureAsset>,
+    onSave: (InfrastructureAsset) -> Unit,
+    onDelete: (String) -> Unit
+) {
+    var showAddAsset by remember { mutableStateOf(false) }
+    var editingAsset by remember { mutableStateOf<InfrastructureAsset?>(null) }
+
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                Text("Rack-A1 Elevation (42U)", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Button(onClick = { showAddAsset = true }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                    Text("+ Add Asset")
+                }
+            }
+        }
+        items(assets, key = { it.id }) { a ->
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${a.assetTag} • ${a.name}", fontWeight = FontWeight.Bold)
+                        Text("${a.category} • U${a.rackUnitStart ?: "-"} • ${a.ipAddress ?: "No IP"}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    FilledTonalButton(onClick = { editingAsset = a }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                        Text("Edit")
+                    }
+                }
+            }
+        }
         items((1..42).reversed().toList()) { u ->
             val asset = assets.firstOrNull {
                 val start = it.rackUnitStart ?: 0
@@ -855,6 +1058,65 @@ private fun RacklineScreen(assets: List<InfrastructureAsset>) {
                 }
             }
         }
+    }
+
+    if (showAddAsset) {
+        var tag by remember { mutableStateOf("AST-003") }
+        var name by remember { mutableStateOf("") }
+        var cat by remember { mutableStateOf("Server") }
+        var ip by remember { mutableStateOf("") }
+        var unitStr by remember { mutableStateOf("32") }
+        AlertDialog(
+            onDismissRequest = { showAddAsset = false },
+            title = { Text("Add Infrastructure Asset") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = tag, onValueChange = { tag = it }, label = { Text("Asset Tag") })
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") })
+                    OutlinedTextField(value = cat, onValueChange = { cat = it }, label = { Text("Category") })
+                    OutlinedTextField(value = ip, onValueChange = { ip = it }, label = { Text("IP Address") })
+                    OutlinedTextField(value = unitStr, onValueChange = { unitStr = it }, label = { Text("Rack Unit (1-42)") })
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onSave(InfrastructureAsset(assetTag = tag, name = name, category = cat, rackName = "Rack-A1", rackUnitStart = unitStr.toIntOrNull() ?: 1, rackUnitHeight = 1, ipAddress = ip.ifBlank { null }))
+                    showAddAsset = false
+                }, enabled = name.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showAddAsset = false }) { Text("Cancel") } }
+        )
+    }
+
+    editingAsset?.let { a ->
+        var name by remember(a.id) { mutableStateOf(a.name) }
+        var ip by remember(a.id) { mutableStateOf(a.ipAddress ?: "") }
+        var status by remember(a.id) { mutableStateOf(a.status) }
+        AlertDialog(
+            onDismissRequest = { editingAsset = null },
+            title = { Text("Edit Asset") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") })
+                    OutlinedTextField(value = ip, onValueChange = { ip = it }, label = { Text("IP Address") })
+                    OutlinedTextField(value = status, onValueChange = { status = it }, label = { Text("Status") })
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onSave(a.copy(name = name, ipAddress = ip.ifBlank { null }, status = status, version = a.version + 1))
+                    editingAsset = null
+                }, enabled = name.isNotBlank()) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { onDelete(a.id); editingAsset = null }) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { editingAsset = null }) { Text("Cancel") }
+                }
+            }
+        )
     }
 }
 
