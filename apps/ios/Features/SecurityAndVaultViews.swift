@@ -145,6 +145,8 @@ public struct PasswordVaultView: View {
     @State private var editingRecord: VaultRecord?
     @State private var showExportSheet = false
     @State private var exportedXML = ""
+    @State private var weakCount = 0
+    @State private var duplicateCount = 0
 
     public init(state: AegisAppState) { self.state = state }
 
@@ -186,11 +188,19 @@ public struct PasswordVaultView: View {
                     Section {
                         TextField("Search vault records...", text: $search)
                         HStack {
-                            Text("Weak passwords: \(state.vault.weakRecords().count)")
+                            Text("Weak passwords: \(weakCount)")
                             Spacer()
-                            Text("Duplicates: \(state.vault.duplicatePasswords().count)")
+                            Text("Duplicates: \(duplicateCount)")
                         }
                         .font(.caption).foregroundStyle(.secondary)
+                        .onAppear {
+                            weakCount = state.vault.weakRecords().count
+                            duplicateCount = state.vault.duplicatePasswords().count
+                        }
+                        .onChange(of: state.vault.records.count) { _, _ in
+                            weakCount = state.vault.weakRecords().count
+                            duplicateCount = state.vault.duplicatePasswords().count
+                        }
                         Button {
                             showKeepassPicker = true
                         } label: {

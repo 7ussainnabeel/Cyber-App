@@ -46,8 +46,15 @@ public struct DashboardView: View {
                         text: $state.globalSearchQuery
                     )
                     .textFieldStyle(.plain)
-                    .onChange(of: state.globalSearchQuery) { _, _ in
-                        state.runGlobalSearch()
+                    .task(id: state.globalSearchQuery) {
+                        if state.globalSearchQuery.isEmpty {
+                            state.searchResults = []
+                            return
+                        }
+                        try? await Task.sleep(for: .milliseconds(180))
+                        if !Task.isCancelled {
+                            state.runGlobalSearch()
+                        }
                     }
                     if !state.globalSearchQuery.isEmpty {
                         Button {
@@ -60,7 +67,7 @@ public struct DashboardView: View {
                     }
                 }
                 .padding(12)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
 
                 if !state.searchResults.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
@@ -104,10 +111,10 @@ public struct DashboardView: View {
                         .background(Color.secondary.opacity(0.15), in: Capsule())
                 }
                 .padding()
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
 
                 // Metric Cards Grid
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     MetricCard(title: L10n.text("Security Findings", ar: "النتائج الأمنية", lang: state.language), value: "\(state.findings.count)", icon: "shield.lefthalf.filled", color: .red) {
                         state.selectedModule = .cybersecurity
                     }
@@ -150,6 +157,7 @@ public struct DashboardView: View {
             }
             .padding()
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Aegis SecOps")
         .sheet(isPresented: $showAddServer) {
             NavigationStack {
@@ -214,7 +222,7 @@ private struct MetricCard: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+            .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
     }
