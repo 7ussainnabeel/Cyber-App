@@ -539,8 +539,16 @@
             const statusCell = document.createElement("td");
             statusCell.dataset.label = "Status";
             const badge = document.createElement("span");
-            badge.className = d.revoked ? "badge danger" : "badge ok";
-            badge.textContent = d.revoked ? "Revoked" : "Active";
+            if (d.revoked) {
+              badge.className = "badge danger";
+              badge.textContent = "Revoked";
+            } else if (d.paired) {
+              badge.className = "badge ok";
+              badge.textContent = "Paired";
+            } else {
+              badge.className = "badge";
+              badge.textContent = "Connected (Unpaired)";
+            }
             statusCell.append(badge);
 
             const actCell = document.createElement("td");

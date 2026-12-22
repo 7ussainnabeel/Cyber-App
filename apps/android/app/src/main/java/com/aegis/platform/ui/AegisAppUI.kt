@@ -83,7 +83,7 @@ fun AegisPlatformApp(
     var selectedServerId by remember { mutableStateOf(servers.firstOrNull()?.id) }
     var backendStatus by remember { mutableStateOf("Disconnected (Offline-First)") }
     var showAddServerDialog by remember { mutableStateOf(false) }
-    val deviceId = remember { UUID.randomUUID().toString() }
+    val deviceId = remember { serverManager.getOrCreateDeviceId() }
 
     var tasks by remember { mutableStateOf(db.fetchTasks()) }
     var findings by remember { mutableStateOf(db.fetchFindings()) }
@@ -279,11 +279,15 @@ fun AegisPlatformApp(
                                     showAddServerDialog = false
                                     scope.launch {
                                         serverManager.checkHealth(entry).onSuccess { (ver, profs) ->
-                                            servers = servers.map {
-                                                if (it.id == entry.id) it.copy(backendVersion = ver, enabledProfiles = profs) else it
+                                            var updated = entry.copy(backendVersion = ver, enabledProfiles = profs)
+                                            if (entry.pairingToken.isNotBlank()) {
+                                                serverManager.pairDevice(entry, deviceId).onSuccess {
+                                                    updated = updated.copy(isPaired = true)
+                                                }
                                             }
+                                            servers = servers.map { if (it.id == entry.id) updated else it }
                                             serverManager.saveServers(servers)
-                                            backendStatus = "Connected (v$ver)"
+                                            backendStatus = if (updated.isPaired) "Paired & Connected (v$ver)" else "Connected (v$ver)"
                                         }.onFailure {
                                             backendStatus = "Saved (Unreachable: ${it.message})"
                                         }

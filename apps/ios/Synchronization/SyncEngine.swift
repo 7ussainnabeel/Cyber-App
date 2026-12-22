@@ -88,10 +88,17 @@ public final class SyncEngine: ObservableObject {
     private let db: LocalDatabase
     private let session: URLSession
     private let storageKey = "com.aegis.platform.dockerServers"
+    private let deviceIdKey = "com.aegis.platform.deviceId"
 
     public init(db: LocalDatabase, profile: BackendProfile = BackendProfile()) {
         self.db = db
-        self.profile = profile
+        var resolvedProfile = profile
+        if let savedId = UserDefaults.standard.string(forKey: deviceIdKey), !savedId.isEmpty {
+            resolvedProfile.deviceId = savedId
+        } else {
+            UserDefaults.standard.set(resolvedProfile.deviceId, forKey: deviceIdKey)
+        }
+        self.profile = resolvedProfile
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 10
         self.session = URLSession(configuration: config)
@@ -155,8 +162,12 @@ public final class SyncEngine: ObservableObject {
             return
         }
         let healthURL = url.appendingPathComponent("health")
+        var req = URLRequest(url: healthURL)
+        req.setValue(profile.deviceId, forHTTPHeaderField: "X-Device-Id")
+        req.setValue(profile.deviceName, forHTTPHeaderField: "X-Device-Name")
+        req.setValue("ios", forHTTPHeaderField: "X-Device-Platform")
         do {
-            let (data, resp) = try await session.data(from: healthURL)
+            let (data, resp) = try await session.data(for: req)
             if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
                 if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                     if let ver = json["version"] as? String {
@@ -173,6 +184,11 @@ public final class SyncEngine: ObservableObject {
                 }
                 connectionState = .connected
                 lastError = nil
+                if let idx = servers.firstIndex(where: { $0.id == selectedServerId }),
+                   !servers[idx].isPaired,
+                   !servers[idx].pairingToken.isEmpty {
+                    await pairSelectedServer()
+                }
             } else {
                 connectionState = .error
                 lastError = "Backend returned non-2xx status."

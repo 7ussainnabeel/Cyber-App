@@ -50,9 +50,23 @@ class ServerManager(context: Context) {
         return trimmed
     }
 
+    fun getOrCreateDeviceId(): String {
+        val existing = prefs.getString("device_id", null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = UUID.randomUUID().toString()
+        prefs.edit().putString("device_id", created).apply()
+        return created
+    }
+
     suspend fun checkHealth(server: DockerServerEntry): Result<Pair<String, List<String>>> = withContext(Dispatchers.IO) {
         runCatching {
-            val req = Request.Builder().url("${server.serverUrl}/health").get().build()
+            val req = Request.Builder()
+                .url("${server.serverUrl}/health")
+                .addHeader("X-Device-Id", getOrCreateDeviceId())
+                .addHeader("X-Device-Name", android.os.Build.MODEL ?: "Android Device")
+                .addHeader("X-Device-Platform", "android")
+                .get()
+                .build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) error("HTTP ${resp.code}")
                 val body = resp.body?.string() ?: "{}"

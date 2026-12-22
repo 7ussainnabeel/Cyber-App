@@ -114,11 +114,31 @@ def tombstone_entity(entity_id: str) -> Dict[str, Any]:
 
 
 @app.get("/health")
-def health() -> Dict[str, Any]:
+def health(
+    x_device_id: Optional[str] = Header(default=None),
+    x_device_name: Optional[str] = Header(default=None),
+    x_device_platform: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    now = datetime.now(timezone.utc).isoformat()
+    if x_device_id:
+        if x_device_id not in DEVICES:
+            DEVICES[x_device_id] = {
+                "deviceId": x_device_id,
+                "deviceName": x_device_name or "Mobile Device",
+                "platform": x_device_platform or "mobile",
+                "paired": False,
+                "revoked": False,
+                "pairedAt": now,
+                "lastSeenAt": now,
+            }
+        else:
+            DEVICES[x_device_id]["lastSeenAt"] = now
+            if x_device_name:
+                DEVICES[x_device_id]["deviceName"] = x_device_name
     return {
         "status": "ok",
         "version": "1.0.0",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": now,
         "profiles": ["core", "cybersecurity", "network", "productivity", "collaboration", "ai"],
     }
 
@@ -128,14 +148,17 @@ def pair_device(req: DevicePairRequest) -> Dict[str, Any]:
     expected_token = os.getenv("AEGIS_PAIRING_TOKEN", "")
     if expected_token and req.pairingToken != expected_token:
         raise HTTPException(status_code=403, detail="Invalid pairing token")
+    now = datetime.now(timezone.utc).isoformat()
     DEVICES[req.deviceId] = {
         "deviceId": req.deviceId,
         "deviceName": req.deviceName,
         "platform": req.platform,
+        "paired": True,
         "revoked": False,
-        "pairedAt": datetime.now(timezone.utc).isoformat(),
+        "pairedAt": now,
+        "lastSeenAt": now,
     }
-    AUDIT_LOGS.append({"action": "device_pair", "deviceId": req.deviceId, "ts": datetime.now(timezone.utc).isoformat()})
+    AUDIT_LOGS.append({"action": "device_pair", "deviceId": req.deviceId, "ts": now})
     return {"status": "paired", "deviceId": req.deviceId}
 
 
