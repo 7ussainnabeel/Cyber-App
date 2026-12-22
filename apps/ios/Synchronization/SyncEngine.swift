@@ -124,6 +124,23 @@ public final class SyncEngine: ObservableObject {
         saveServers()
     }
 
+    public func updateServer(id: UUID, name: String, urlString: String, pairingToken: String) {
+        let normalized = Self.normalizeServerURL(urlString)
+        guard !normalized.isEmpty,
+              let idx = servers.firstIndex(where: { $0.id == id }) else { return }
+        let urlChanged = servers[idx].serverURL != normalized
+        servers[idx].name = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Docker Server" : name
+        servers[idx].serverURL = normalized
+        servers[idx].pairingToken = pairingToken
+        if urlChanged {
+            servers[idx].isPaired = false
+        }
+        if selectedServerId == id {
+            selectServer(id)
+        }
+        saveServers()
+    }
+
     public func removeServer(id: UUID) {
         servers.removeAll { $0.id == id }
         if selectedServerId == id {

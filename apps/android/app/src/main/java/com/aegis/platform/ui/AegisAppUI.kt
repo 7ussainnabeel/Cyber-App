@@ -83,6 +83,7 @@ fun AegisPlatformApp(
     var selectedServerId by remember { mutableStateOf(servers.firstOrNull()?.id) }
     var backendStatus by remember { mutableStateOf("Disconnected (Offline-First)") }
     var showAddServerDialog by remember { mutableStateOf(false) }
+    var editingServer by remember { mutableStateOf<DockerServerEntry?>(null) }
     val deviceId = remember { serverManager.getOrCreateDeviceId() }
 
     var tasks by remember { mutableStateOf(db.fetchTasks()) }
@@ -220,6 +221,7 @@ fun AegisPlatformApp(
                                     }
                                 },
                                 onAddServer = { showAddServerDialog = true },
+                                onEditServer = { editingServer = it },
                                 onDeleteServer = { id ->
                                     servers = servers.filterNot { it.id == id }
                                     serverManager.saveServers(servers)
@@ -299,6 +301,61 @@ fun AegisPlatformApp(
                     },
                     dismissButton = {
                         TextButton(onClick = { showAddServerDialog = false }) { Text("Cancel") }
+                    }
+                )
+            }
+
+            editingServer?.let { srv ->
+                var editName by remember(srv.id) { mutableStateOf(srv.name) }
+                var editUrl by remember(srv.id) { mutableStateOf(srv.serverUrl) }
+                var editToken by remember(srv.id) { mutableStateOf(srv.pairingToken) }
+                AlertDialog(
+                    onDismissRequest = { editingServer = null },
+                    title = { Text("Edit Docker Server") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Server Name") })
+                            OutlinedTextField(value = editUrl, onValueChange = { editUrl = it }, label = { Text("Server URL (https://host:8443)") })
+                            OutlinedTextField(value = editToken, onValueChange = { editToken = it }, label = { Text("Pairing Token") })
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val normalized = serverManager.normalizeUrl(editUrl)
+                                if (normalized.isNotEmpty()) {
+                                    val updated = srv.copy(
+                                        name = editName.ifBlank { "Docker Server" },
+                                        serverUrl = normalized,
+                                        pairingToken = editToken,
+                                        isPaired = if (srv.serverUrl != normalized) false else srv.isPaired
+                                    )
+                                    servers = servers.map { if (it.id == srv.id) updated else it }
+                                    serverManager.saveServers(servers)
+                                    selectedServerId = updated.id
+                                    editingServer = null
+                                    scope.launch {
+                                        serverManager.checkHealth(updated).onSuccess { (ver, profs) ->
+                                            var finalEntry = updated.copy(backendVersion = ver, enabledProfiles = profs)
+                                            if (!finalEntry.isPaired && finalEntry.pairingToken.isNotBlank()) {
+                                                serverManager.pairDevice(finalEntry, deviceId).onSuccess {
+                                                    finalEntry = finalEntry.copy(isPaired = true)
+                                                }
+                                            }
+                                            servers = servers.map { if (it.id == srv.id) finalEntry else it }
+                                            serverManager.saveServers(servers)
+                                            backendStatus = if (finalEntry.isPaired) "Paired & Connected (v$ver)" else "Connected (v$ver)"
+                                        }.onFailure {
+                                            backendStatus = "Updated (Unreachable: ${it.message})"
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = editUrl.isNotBlank()
+                        ) { Text("Save & Test") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { editingServer = null }) { Text("Cancel") }
                     }
                 )
             }
@@ -925,6 +982,7 @@ private fun SettingsScreen(
     selectedServerId: String?,
     onSelectServer: (String) -> Unit,
     onAddServer: () -> Unit,
+    onEditServer: (DockerServerEntry) -> Unit,
     onDeleteServer: (String) -> Unit,
     onPairActive: () -> Unit,
     backendStatus: String
@@ -976,8 +1034,9 @@ private fun SettingsScreen(
                     Text("Profiles: ${srv.enabledProfiles.joinToString(", ")}", style = MaterialTheme.typography.labelSmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { onSelectServer(srv.id) }) { Text("Test / Use") }
+                        OutlinedButton(onClick = { onEditServer(srv) }) { Text("Edit") }
                         if (selectedServerId == srv.id) {
-                            OutlinedButton(onClick = onPairActive) { Text("Pair Device") }
+                            OutlinedButton(onClick = onPairActive) { Text("Pair") }
                         }
                         TextButton(onClick = { onDeleteServer(srv.id) }) { Text("Remove") }
                     }

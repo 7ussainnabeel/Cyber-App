@@ -1,6 +1,7 @@
 import SwiftUI
 import AegisCore
 import AegisSecurity
+import AegisSynchronization
 import AegisNetworking
 
 public struct ITToolsView: View {
@@ -380,6 +381,7 @@ public struct AdminSettingsView: View {
     @State private var newServerName = ""
     @State private var newServerURL = ""
     @State private var newServerToken = ""
+    @State private var editingServer: DockerServerEntry?
 
     public init(state: AegisAppState) {
         self.state = state
@@ -429,6 +431,10 @@ public struct AdminSettingsView: View {
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                         Spacer()
+                        Button("Edit") {
+                            editingServer = srv
+                        }
+                        .buttonStyle(.bordered)
                         Button("Use") {
                             state.syncEngine.selectServer(srv.id)
                             Task { await state.syncEngine.checkHealth() }
@@ -500,6 +506,64 @@ public struct AdminSettingsView: View {
                         }
                         .disabled(newServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
+                }
+            }
+        }
+        .sheet(item: $editingServer) { srv in
+            EditDockerServerSheet(server: srv) { name, url, token in
+                state.syncEngine.updateServer(id: srv.id, name: name, urlString: url, pairingToken: token)
+                Task { await state.syncEngine.checkHealth() }
+            } onDelete: {
+                state.syncEngine.removeServer(id: srv.id)
+            }
+        }
+    }
+}
+
+private struct EditDockerServerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var url: String
+    @State private var token: String
+    let onSave: (String, String, String) -> Void
+    let onDelete: () -> Void
+
+    init(server: DockerServerEntry, onSave: @escaping (String, String, String) -> Void, onDelete: @escaping () -> Void) {
+        _name = State(initialValue: server.name)
+        _url = State(initialValue: server.serverURL)
+        _token = State(initialValue: server.pairingToken)
+        self.onSave = onSave
+        self.onDelete = onDelete
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Docker Server") {
+                    TextField("Server Name", text: $name)
+                    TextField("Server URL (https://host:8443)", text: $url)
+                        #if os(iOS)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                    SecureField("Pairing Token", text: $token)
+                }
+                Section {
+                    Button("Delete Server", role: .destructive) {
+                        onDelete()
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle("Edit Docker Server")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save & Test") {
+                        onSave(name, url, token)
+                        dismiss()
+                    }
+                    .disabled(url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
