@@ -488,8 +488,9 @@ public struct AdminSettingsView: View {
     }
 
     public var body: some View {
-        Form {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                // Brand Card
                 HStack(spacing: 12) {
                     AegisLogoView(size: 48, accent: state.accent.color)
                     VStack(alignment: .leading, spacing: 2) {
@@ -499,140 +500,177 @@ public struct AdminSettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    Spacer()
                 }
-            }
+                .padding()
+                .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
 
-            Section("Appearance & Localization") {
-                Picker("Language", selection: $state.language) {
-                    ForEach(AppLanguage.allCases) { Text($0.displayName).tag($0) }
-                }
-                Picker("Accent Color", selection: $state.accent) {
-                    ForEach(AccentPreset.allCases) { Text($0.rawValue).tag($0) }
-                }
-                Toggle("Enable AI Assistant", isOn: $state.aiEnabled)
-            }
-
-            Section("Docker Backend Servers (\(state.syncEngine.servers.count))") {
-                ForEach(state.syncEngine.servers) { srv in
+                // Appearance & Localization Card
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Appearance & Localization")
+                        .font(.headline)
                     HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack {
-                                Text(srv.name).font(.headline)
-                                if state.syncEngine.selectedServerId == srv.id {
-                                    Text("Active")
-                                        .font(.caption2.bold())
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(state.accent.color.opacity(0.2), in: Capsule())
+                        Text("Language")
+                        Spacer()
+                        Picker("Language", selection: $state.language) {
+                            ForEach(AppLanguage.allCases) { Text($0.displayName).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                    Divider()
+                    HStack {
+                        Text("Accent Color")
+                        Spacer()
+                        Picker("Accent Color", selection: $state.accent) {
+                            ForEach(AccentPreset.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                    Divider()
+                    Toggle("Enable AI Assistant", isOn: $state.aiEnabled)
+                }
+                .padding()
+                .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+
+                // Docker Backend Servers Card
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("Docker Backend Servers (\(state.syncEngine.servers.count))")
+                            .font(.headline)
+                        Spacer()
+                        Button {
+                            showAddServer = true
+                        } label: {
+                            Label("Add", systemImage: "plus.circle.fill")
+                                .font(.subheadline.bold())
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 40)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+
+                    if state.syncEngine.servers.isEmpty {
+                        Text("No Docker servers added yet. Tap Add to connect your server.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(state.syncEngine.servers) { srv in
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text(srv.name).font(.headline)
+                                    if state.syncEngine.selectedServerId == srv.id {
+                                        Text("Active")
+                                            .font(.caption2.bold())
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 3)
+                                            .background(state.accent.color.opacity(0.22), in: Capsule())
+                                    }
+                                    Spacer()
+                                }
+                                Text(srv.serverURL).font(.caption).foregroundStyle(.secondary)
+                                Text("Profiles: \(srv.enabledProfiles.joined(separator: ", "))")
+                                    .font(.caption2).foregroundStyle(.secondary)
+
+                                HStack(spacing: 10) {
+                                    Button {
+                                        state.syncEngine.selectServer(srv.id)
+                                        Task { await state.syncEngine.checkHealth() }
+                                    } label: {
+                                        Text("Test / Use")
+                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                    }
+                                    .buttonStyle(.borderedProminent)
+
+                                    Button {
+                                        editingServer = srv
+                                    } label: {
+                                        Text("Edit")
+                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                    }
+                                    .buttonStyle(.bordered)
                                 }
                             }
-                            Text(srv.serverURL).font(.caption).foregroundStyle(.secondary)
-                            Text("Profiles: \(srv.enabledProfiles.joined(separator: ", "))")
-                                .font(.caption2).foregroundStyle(.secondary)
+                            .padding(12)
+                            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
                         }
-                        Spacer()
-                        Button {
-                            editingServer = srv
-                        } label: {
-                            Text("Edit")
-                                .font(.subheadline.bold())
-                                .padding(.horizontal, 10)
-                                .frame(minWidth: 48, minHeight: 40)
-                                .background(Color.secondary.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.borderless)
-                        Button {
-                            state.syncEngine.selectServer(srv.id)
-                            Task { await state.syncEngine.checkHealth() }
-                        } label: {
-                            Text("Use")
-                                .font(.subheadline.bold())
-                                .padding(.horizontal, 10)
-                                .frame(minWidth: 48, minHeight: 40)
-                                .background(state.accent.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.borderless)
                     }
-                    .swipeActions {
-                        Button("Delete", role: .destructive) {
-                            state.syncEngine.removeServer(id: srv.id)
+
+                    if !state.syncEngine.profile.serverURL.isEmpty {
+                        Divider()
+                        HStack {
+                            Text("Status").font(.subheadline)
+                            Spacer()
+                            if state.syncEngine.isBusy {
+                                ProgressView().padding(.trailing, 4)
+                            }
+                            Text(state.syncEngine.connectionState.rawValue)
+                                .font(.caption.bold())
+                                .foregroundStyle(state.syncEngine.connectionState == .connected ? .green : .orange)
+                        }
+                        HStack {
+                            Text("Pairing").font(.subheadline)
+                            Spacer()
+                            Text(state.syncEngine.profile.isPaired ? "Paired" : "Not Paired")
+                                .font(.caption.bold())
+                                .foregroundStyle(state.syncEngine.profile.isPaired ? .green : .secondary)
+                        }
+                        if let err = state.syncEngine.lastError {
+                            Text(err).font(.caption).foregroundStyle(.red)
+                        }
+
+                        VStack(spacing: 10) {
+                            Button {
+                                Task { await state.syncEngine.checkHealth() }
+                            } label: {
+                                Label("Test Connection (/health)", systemImage: "antenna.radiowaves.left.and.right")
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(state.syncEngine.isBusy)
+
+                            Button {
+                                Task { await state.syncEngine.pairSelectedServer() }
+                            } label: {
+                                Label(
+                                    state.syncEngine.profile.isPaired ? "Re-Pair This Device" : "Pair This Device",
+                                    systemImage: "link.badge.plus"
+                                )
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(state.syncEngine.isBusy)
+
+                            Button {
+                                Task { await state.syncEngine.syncNow() }
+                            } label: {
+                                Label("Sync Pending (\(state.syncEngine.pendingCount))", systemImage: "arrow.triangle.2.circlepath")
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(state.syncEngine.isBusy)
+
+                            Button(role: .destructive) {
+                                state.syncEngine.disconnect()
+                            } label: {
+                                Label("Disconnect", systemImage: "xmark.circle")
+                                    .frame(maxWidth: .infinity, minHeight: 48)
+                            }
+                            .buttonStyle(.bordered)
                         }
                     }
                 }
-
-                Button {
-                    showAddServer = true
-                } label: {
-                    Label("Add Docker Server", systemImage: "plus.circle.fill")
-                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-
-                if !state.syncEngine.profile.serverURL.isEmpty {
-                    HStack {
-                        Text("Status")
-                        Spacer()
-                        if state.syncEngine.isBusy {
-                            ProgressView().padding(.trailing, 4)
-                        }
-                        Text(state.syncEngine.connectionState.rawValue)
-                            .font(.caption.bold())
-                            .foregroundStyle(state.syncEngine.connectionState == .connected ? .green : .orange)
-                    }
-                    LabeledContent("Pairing", value: state.syncEngine.profile.isPaired ? "Paired" : "Not Paired")
-                    if let err = state.syncEngine.lastError {
-                        Text(err).font(.caption).foregroundStyle(.red)
-                    }
-                    Button {
-                        Task { await state.syncEngine.checkHealth() }
-                    } label: {
-                        Text("Test Connection (/health)")
-                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(state.syncEngine.isBusy)
-
-                    Button {
-                        Task { await state.syncEngine.pairSelectedServer() }
-                    } label: {
-                        Text(state.syncEngine.profile.isPaired ? "Re-Pair This Device" : "Pair This Device")
-                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(state.syncEngine.isBusy)
-
-                    Button {
-                        Task { await state.syncEngine.syncNow() }
-                    } label: {
-                        Text("Sync Pending (\(state.syncEngine.pendingCount))")
-                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(state.syncEngine.isBusy)
-
-                    Button(role: .destructive) {
-                        state.syncEngine.disconnect()
-                    } label: {
-                        Text("Disconnect")
-                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                }
+                .padding()
+                .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
             }
+            .padding()
+            .padding(.bottom, 32)
         }
         .navigationTitle("Admin & Settings")
         .sheet(isPresented: $showAddServer) {
             NavigationStack {
                 Form {
                     TextField("Server Name (e.g. Proxmox VM)", text: $newServerName)
-                    TextField("Server URL (https://host:8443)", text: $newServerURL)
+                    TextField("Server URL (http://host:8443)", text: $newServerURL)
                         #if os(iOS)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
