@@ -85,6 +85,7 @@ public final class SyncEngine: ObservableObject {
     @Published public private(set) var conflicts: [SyncConflict] = []
     @Published public private(set) var lastError: String?
     @Published public private(set) var isBusy: Bool = false
+    public var onSyncCompleted: (() -> Void)?
 
     private let db: LocalDatabase
     private let session: URLSession
@@ -263,26 +264,81 @@ public final class SyncEngine: ObservableObject {
         guard connectionState == .connected, let baseURL = URL(string: profile.serverURL) else {
             return
         }
+        isBusy = true
+        defer { isBusy = false }
+
         let events = (try? db.pendingSyncEvents()) ?? []
-        guard !events.isEmpty else {
-            profile.lastSyncedAt = Date()
-            return
+        if !events.isEmpty {
+            var req = URLRequest(url: baseURL.appendingPathComponent("api/v1/sync/push"))
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.setValue(profile.deviceId, forHTTPHeaderField: "X-Device-Id")
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            req.httpBody = try? encoder.encode(events)
+
+            do {
+                let (_, resp) = try await session.data(for: req)
+                if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
+                    try? db.acknowledgeSyncEvents(events.map(\.eventId))
+                    refreshPendingCount()
+                } else {
+                    let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                    lastError = "Sync push rejected (HTTP \(code))."
+                    return
+                }
+            } catch {
+                lastError = error.localizedDescription
+                return
+            }
         }
 
-        var req = URLRequest(url: baseURL.appendingPathComponent("api/v1/sync/push"))
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue(profile.deviceId, forHTTPHeaderField: "X-Device-Id")
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        req.httpBody = try? encoder.encode(events)
-
+        // Pull remote entities (including Rackline layouts created on the web)
         do {
-            let (_, resp) = try await session.data(for: req)
-            if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
-                try? db.acknowledgeSyncEvents(events.map(\.eventId))
+            let pullURL = baseURL.appendingPathComponent("api/v1/sync/pull")
+            let (data, resp) = try await session.data(from: pullURL)
+            if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let items = obj["items"] as? [[String: Any]] {
+                let decoder = JSONDecoder()
+                decoder.dateDecodingStrategy = .iso8601
+                for item in items {
+                    guard let eType = item["entityType"] as? String,
+                          let payloadStr = item["payloadJson"] as? String,
+                          let payloadData = payloadStr.data(using: .utf8) else { continue }
+                    let isTomb = (item["isTombstone"] as? Bool) ?? false
+                    if isTomb, let eidStr = item["entityId"] as? String, let uuid = UUID(uuidString: eidStr) {
+                        try? db.tombstoneDelete(id: uuid, entityType: eType)
+                        continue
+                    }
+                    switch eType {
+                    case "SecurityFinding":
+                        if let m = try? decoder.decode(SecurityFinding.self, from: payloadData) {
+                            try? db.upsert(m, entityType: eType, title: m.title, searchText: "\(m.title) \(m.affectedAsset) \(m.cveId ?? "")", enqueueSync: false)
+                        }
+                    case "ProjectTask":
+                        if let m = try? decoder.decode(ProjectTask.self, from: payloadData) {
+                            try? db.upsert(m, entityType: eType, title: m.title, searchText: "\(m.projectName) \(m.title) \(m.details)", enqueueSync: false)
+                        }
+                    case "InfrastructureAsset":
+                        if let m = try? decoder.decode(InfrastructureAsset.self, from: payloadData) {
+                            try? db.upsert(m, entityType: eType, title: m.name, searchText: "\(m.assetTag) \(m.name) \(m.category) \(m.rackName ?? "") \(m.ipAddress ?? "")", enqueueSync: false)
+                        }
+                    case "KnowledgeDocument":
+                        if let m = try? decoder.decode(KnowledgeDocument.self, from: payloadData) {
+                            try? db.upsert(m, entityType: eType, title: m.title, searchText: "\(m.title) \(m.category) \(m.markdownBody)", enqueueSync: false)
+                        }
+                    case "HelpdeskTicket":
+                        if let m = try? decoder.decode(HelpdeskTicket.self, from: payloadData) {
+                            try? db.upsert(m, entityType: eType, title: m.subject, searchText: "\(m.ticketNumber) \(m.subject) \(m.description)", enqueueSync: false)
+                        }
+                    default:
+                        break
+                    }
+                }
                 profile.lastSyncedAt = Date()
-                refreshPendingCount()
+                lastError = nil
+                onSyncCompleted?()
             }
         } catch {
             lastError = error.localizedDescription

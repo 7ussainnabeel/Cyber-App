@@ -278,6 +278,47 @@
       gap: 0.5rem;
       margin-block-start: 1rem;
     }
+
+    /* Rackline 42U Visual Elevation */
+    .rack-grid {
+      display: grid;
+      gap: 3px;
+      max-block-size: 460px;
+      overflow: auto;
+      padding: 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+    .rack-row {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      align-items: center;
+      gap: 0.5rem;
+      min-block-size: 24px;
+    }
+    .rack-u {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .rack-slot-empty {
+      block-size: 20px;
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--border) 35%, transparent);
+    }
+    .rack-slot-filled {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--accent) 20%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+      font-size: 0.8rem;
+    }
   </style>
 </head>
 <body>
@@ -315,9 +356,17 @@
       const [errorMsg, setErrorMsg] = useState("");
       const [newType, setNewType] = useState("ProjectTask");
       const [newJson, setNewJson] = useState('{"title":"Verify firewall rules","priority":"High"}');
+      const [rackName, setRackName] = useState("Rack-A1");
+      const [rackAssetTag, setRackAssetTag] = useState("AST-101");
+      const [rackAssetName, setRackAssetName] = useState("");
+      const [rackCategory, setRackCategory] = useState("Server");
+      const [rackUnitStart, setRackUnitStart] = useState(40);
+      const [rackUnitHeight, setRackUnitHeight] = useState(2);
+      const [rackIp, setRackIp] = useState("");
       const [confirmState, setConfirmState] = useState({ message: "", onConfirm: null });
 
       const addDialogRef = useRef(null);
+      const rackDialogRef = useRef(null);
       const confirmDialogRef = useRef(null);
 
       const loadDashboard = useCallback(async () => {
@@ -375,6 +424,50 @@
         addDialogRef.current?.close();
         await loadDashboard();
       };
+
+      const handleAddRackAsset = async (e) => {
+        e.preventDefault();
+        const id = crypto.randomUUID();
+        const nowIso = new Date().toISOString();
+        const payload = {
+          id,
+          ownerId: "web-admin",
+          deviceId: "web-console",
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          version: 1,
+          syncState: "synced",
+          provenance: "web-rackline",
+          assetTag: rackAssetTag,
+          name: rackAssetName,
+          category: rackCategory,
+          rackName,
+          rackUnitStart: Number(rackUnitStart),
+          rackUnitHeight: Number(rackUnitHeight),
+          ipAddress: rackIp || null,
+          status: "Online"
+        };
+        await fetch("/api/v1/content/entity", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ entityType: "InfrastructureAsset", payloadJson: JSON.stringify(payload) })
+        });
+        setRackAssetName("");
+        setRackIp("");
+        rackDialogRef.current?.close();
+        await loadDashboard();
+      };
+
+      const rackAssets = entities
+        .filter((i) => i.entityType === "InfrastructureAsset")
+        .map((i) => {
+          try {
+            return { ...JSON.parse(i.payloadJson), _entityId: i.entityId };
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean);
 
       const handleHealthAction = async () => {
         await fetch("/api/v1/management/action", {
@@ -525,6 +618,37 @@
 
           <section className="panel">
             <div className="panel-header">
+              <h2 id="rackline-caption">Rackline 42U Layout (${rackName})</h2>
+              <div className="actions">
+                <button type="button" className="primary" onClick=${() => rackDialogRef.current?.showModal()}>+ Add Rack Asset</button>
+              </div>
+            </div>
+            <div className="rack-grid" role="region" aria-labelledby="rackline-caption">
+              ${Array.from({ length: 42 }, (_, idx) => 42 - idx).map((u) => {
+                const asset = rackAssets.find((a) => {
+                  const start = Number(a.rackUnitStart || 0);
+                  const h = Number(a.rackUnitHeight || 1);
+                  return u >= start && u < start + h;
+                });
+                return html`
+                  <div className="rack-row" key=${u}>
+                    <span className="rack-u">U${String(u).padStart(2, "0")}</span>
+                    ${asset
+                      ? html`
+                          <div className="rack-slot-filled">
+                            <span><strong>${asset.name}</strong> (${asset.category} • ${asset.assetTag || "AST"})</span>
+                            <span className="mono">${asset.ipAddress || ""}</span>
+                          </div>
+                        `
+                      : html`<div className="rack-slot-empty"></div>`}
+                  </div>
+                `;
+              })}
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-header">
               <h2 id="content-caption">Server Content & Synced Entities</h2>
               <div className="actions">
                 <select aria-label="Filter by entity type" value=${filterType} onChange=${(e) => setFilterType(e.target.value)}>
@@ -626,6 +750,32 @@
               <div className="dialog-actions">
                 <button type="button" onClick=${() => addDialogRef.current?.close()}>Cancel</button>
                 <button type="submit" className="primary">Save to Server</button>
+              </div>
+            </form>
+          </dialog>
+
+          <dialog ref=${rackDialogRef} aria-labelledby="rack-dialog-title">
+            <h1 id="rack-dialog-title">Add Rackline Asset (Syncs to Mobile)</h1>
+            <form onSubmit=${handleAddRackAsset} className="form-grid">
+              <label>Rack Name <input required value=${rackName} onChange=${(e) => setRackName(e.target.value)} /></label>
+              <label>Asset Tag <input required value=${rackAssetTag} onChange=${(e) => setRackAssetTag(e.target.value)} /></label>
+              <label>Device Name <input required placeholder="e.g. Core Switch SW-02" value=${rackAssetName} onChange=${(e) => setRackAssetName(e.target.value)} /></label>
+              <label>Category
+                <select value=${rackCategory} onChange=${(e) => setRackCategory(e.target.value)}>
+                  <option value="Server">Server</option>
+                  <option value="Switch">Switch</option>
+                  <option value="Firewall">Firewall</option>
+                  <option value="Router">Router</option>
+                  <option value="UPS">UPS</option>
+                  <option value="Storage">Storage</option>
+                </select>
+              </label>
+              <label>Start Unit (1–42) <input type="number" min="1" max="42" required value=${rackUnitStart} onChange=${(e) => setRackUnitStart(e.target.value)} /></label>
+              <label>Height (U) <input type="number" min="1" max="8" required value=${rackUnitHeight} onChange=${(e) => setRackUnitHeight(e.target.value)} /></label>
+              <label>IP Address <input placeholder="10.0.10.20" value=${rackIp} onChange=${(e) => setRackIp(e.target.value)} /></label>
+              <div className="dialog-actions">
+                <button type="button" onClick=${() => rackDialogRef.current?.close()}>Cancel</button>
+                <button type="submit" className="primary">Save to Rack</button>
               </div>
             </form>
           </dialog>

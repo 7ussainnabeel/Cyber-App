@@ -289,6 +289,21 @@ fun AegisPlatformApp(
                                         }
                                     }
                                 },
+                                onSyncNow = {
+                                    val srv = servers.firstOrNull { it.id == selectedServerId }
+                                    if (srv != null) {
+                                        scope.launch {
+                                            serverManager.syncAll(srv, db).onSuccess { pulled ->
+                                                tasks = db.fetchTasks()
+                                                findings = db.fetchFindings()
+                                                assets = db.fetchAssets()
+                                                backendStatus = "Synced ($pulled items from server)"
+                                            }.onFailure {
+                                                backendStatus = "Sync failed: ${it.message}"
+                                            }
+                                        }
+                                    }
+                                },
                                 backendStatus = backendStatus
                             )
                         }
@@ -1253,6 +1268,7 @@ private fun SettingsScreen(
     onEditServer: (DockerServerEntry) -> Unit,
     onDeleteServer: (String) -> Unit,
     onPairActive: () -> Unit,
+    onSyncNow: () -> Unit,
     backendStatus: String
 ) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1316,6 +1332,10 @@ private fun SettingsScreen(
                                 onClick = onPairActive,
                                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                             ) { Text(if (srv.isPaired) "Re-Pair" else "Pair Device") }
+                            FilledTonalButton(
+                                onClick = onSyncNow,
+                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+                            ) { Text("Sync Now") }
                         }
                         OutlinedButton(
                             onClick = { onDeleteServer(srv.id) },

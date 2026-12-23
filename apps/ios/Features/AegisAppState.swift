@@ -82,6 +82,9 @@ public final class AegisAppState: ObservableObject {
         self.apiEngine = APIStudioEngine()
         loadAllFromDatabase()
         seedInitialLocalDataIfEmpty()
+        self.syncEngine.onSyncCompleted = { [weak self] in
+            self?.loadAllFromDatabase()
+        }
     }
 
     public func loadAllFromDatabase() {

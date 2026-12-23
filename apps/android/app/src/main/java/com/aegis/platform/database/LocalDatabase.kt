@@ -186,4 +186,72 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, "aegis_core.sq
             return if (c.moveToFirst()) c.getInt(0) else 0
         }
     }
+
+    fun pendingSyncEvents(): List<SyncQueueItem> {
+        val out = mutableListOf<SyncQueueItem>()
+        readableDatabase.rawQuery(
+            "SELECT event_id, entity_type, entity_id, base_version, payload_json, is_tombstone, created_at FROM sync_queue ORDER BY created_at ASC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    SyncQueueItem(
+                        eventId = c.getString(0),
+                        entityType = c.getString(1),
+                        entityId = c.getString(2),
+                        baseVersion = c.getInt(3),
+                        payloadJson = c.getString(4),
+                        isTombstone = c.getInt(5) != 0,
+                        createdAtEpochMs = c.getLong(6)
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    fun acknowledgeSyncEvents(eventIds: List<String>) {
+        eventIds.forEach { eid ->
+            writableDatabase.delete("sync_queue", "event_id = ?", arrayOf(eid))
+        }
+    }
+
+    fun applyPulledEntity(entityType: String, entityId: String, payloadJson: String, isTombstone: Boolean) {
+        if (isTombstone) {
+            writableDatabase.delete("entities", "id = ?", arrayOf(entityId))
+            return
+        }
+        val title: String
+        val search: String
+        when (entityType) {
+            "ProjectTask" -> {
+                val m = runCatching { json.decodeFromString<ProjectTask>(payloadJson) }.getOrNull() ?: return
+                title = m.title; search = "${m.projectName} ${m.title} ${m.details}"
+            }
+            "SecurityFinding" -> {
+                val m = runCatching { json.decodeFromString<SecurityFinding>(payloadJson) }.getOrNull() ?: return
+                title = m.title; search = "${m.title} ${m.affectedAsset} ${m.cveId ?: ""}"
+            }
+            "InfrastructureAsset" -> {
+                val m = runCatching { json.decodeFromString<InfrastructureAsset>(payloadJson) }.getOrNull() ?: return
+                title = m.name; search = "${m.assetTag} ${m.name} ${m.category} ${m.rackName ?: ""} ${m.ipAddress ?: ""}"
+            }
+            "KnowledgeDocument" -> {
+                val m = runCatching { json.decodeFromString<KnowledgeDocument>(payloadJson) }.getOrNull() ?: return
+                title = m.title; search = "${m.title} ${m.category} ${m.markdownBody}"
+            }
+            else -> return
+        }
+        val cv = ContentValues().apply {
+            put("id", entityId)
+            put("entity_type", entityType)
+            put("title", title)
+            put("search_text", search.lowercase())
+            put("payload_json", payloadJson)
+            put("version", 1)
+            put("sync_state", "synced")
+            put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("entities", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
 }

@@ -106,11 +106,21 @@ public struct DashboardView: View {
                             .font(.subheadline.bold())
                     }
                     Spacer()
-                    Text("\(state.syncEngine.pendingCount) pending sync")
-                        .font(.caption)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.secondary.opacity(0.15), in: Capsule())
+                    if state.syncEngine.connectionState == .connected {
+                        Button {
+                            Task { await state.syncEngine.syncNow() }
+                        } label: {
+                            Text("Sync (\(state.syncEngine.pendingCount))")
+                                .font(.caption.bold())
+                        }
+                        .buttonStyle(.bordered)
+                    } else {
+                        Text("\(state.syncEngine.pendingCount) pending sync")
+                            .font(.caption)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.secondary.opacity(0.15), in: Capsule())
+                    }
                 }
                 .padding()
                 .background(Color.secondary.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))

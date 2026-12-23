@@ -101,4 +101,42 @@ class ServerManager(context: Context) {
             }
         }
     }
+
+    suspend fun syncAll(server: DockerServerEntry, db: com.aegis.platform.database.LocalDatabase): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            val events = db.pendingSyncEvents()
+            if (events.isNotEmpty()) {
+                val pushJson = json.encodeToString(events)
+                val pushReq = Request.Builder()
+                    .url("${server.serverUrl}/api/v1/sync/push")
+                    .addHeader("X-Device-Id", getOrCreateDeviceId())
+                    .post(pushJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .build()
+                client.newCall(pushReq).execute().use { resp ->
+                    if (!resp.isSuccessful) error("Sync push failed (HTTP ${resp.code})")
+                    db.acknowledgeSyncEvents(events.map { it.eventId })
+                }
+            }
+            val pullReq = Request.Builder().url("${server.serverUrl}/api/v1/sync/pull").get().build()
+            var pulledCount = 0
+            client.newCall(pullReq).execute().use { resp ->
+                if (!resp.isSuccessful) error("Sync pull failed (HTTP ${resp.code})")
+                val obj = JSONObject(resp.body?.string() ?: "{}")
+                val items = obj.optJSONArray("items")
+                if (items != null) {
+                    for (i in 0 until items.length()) {
+                        val item = items.getJSONObject(i)
+                        db.applyPulledEntity(
+                            entityType = item.getString("entityType"),
+                            entityId = item.getString("entityId"),
+                            payloadJson = item.getString("payloadJson"),
+                            isTombstone = item.optBoolean("isTombstone", false)
+                        )
+                        pulledCount++
+                    }
+                }
+            }
+            pulledCount
+        }
+    }
 }
